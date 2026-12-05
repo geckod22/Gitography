@@ -1,0 +1,1400 @@
+// Generated from src/action/index.ts. Do not edit; run npm run build:action.
+"use strict";
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// src/action/run.ts
+var import_node_fs = require("node:fs");
+var import_promises2 = require("node:fs/promises");
+var import_node_path3 = require("node:path");
+
+// src/core/config.ts
+var THEMES = {
+  "github-dark": { bg: "0d1117", text: "c9d1d9", accent: "58a6ff", border: "30363d" },
+  "github-light": { bg: "ffffff", text: "1f2328", accent: "0969da", border: "d0d7de" }
+};
+var CONFIG_SCHEMA = {
+  username: { description: "GitHub account login", default: null },
+  scope: { description: "Metric source", default: "profile", values: ["profile", "repositories"] },
+  repositories: { description: "Selected owner/name repositories", default: "", limit: 20 },
+  exclude_repos: { description: "Repositories excluded from every metric", default: "", limit: 20 },
+  exclude_languages: { description: "Languages excluded from byte totals", default: "", limit: 20 },
+  period: { description: "365 UTC dates including partial today", default: "last-year", values: ["last-year"] },
+  theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
+  bg: { description: "Background override", default: null },
+  text: { description: "Text override", default: null },
+  accent: { description: "Accent override", default: null },
+  border: { description: "Border override", default: null },
+  show: { description: "Visible sections in order", default: "stars,commits,prs,issues", values: ["stars", "commits", "prs", "issues", "languages", "activity"] },
+  title: { description: "Plain-text custom heading", default: null, limit: 80 }
+};
+var SUPPORTED_LANGUAGES = ["C", "C++", "C#", "CSS", "Go", "HTML", "Java", "JavaScript", "Jupyter Notebook", "Kotlin", "Lua", "PHP", "Python", "Ruby", "Rust", "Scala", "Shell", "Swift", "TypeScript", "Vue"];
+var ConfigurationError = class extends Error {
+  option;
+  constructor(option, message) {
+    super(message);
+    this.name = "ConfigurationError";
+    this.option = option;
+  }
+};
+function fail(option, message) {
+  throw new ConfigurationError(option, message);
+}
+function login(value) {
+  return /^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(value) && !value.includes("--");
+}
+function choice(option, value, values) {
+  const match = values.find((item) => item === value);
+  return match ?? fail(option, `Unsupported value for ${option}.`);
+}
+function list(option, value, limit, normalize) {
+  if (!value.trim()) return [];
+  const entries = value.split(",").map((item) => {
+    if (!item.trim()) fail(option, `Empty entries are not allowed in ${option}.`);
+    return normalize(item.trim());
+  });
+  const distinct = [...new Set(entries)];
+  if (distinct.length > limit) fail(option, `Too many entries in ${option}.`);
+  return distinct;
+}
+function repo(option, value) {
+  const parts = value.split("/");
+  if (parts.length !== 2 || !login(parts[0] ?? "") || !/^[\w.-]{1,100}$/.test(parts[1] ?? "") || parts[1] === "." || parts[1] === "..") {
+    fail(option, "Use repository names in owner/name format.");
+  }
+  return value.toLowerCase();
+}
+function normalizeConfiguration(input) {
+  const values = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (!Object.hasOwn(CONFIG_SCHEMA, key)) fail("configuration", "Unknown or personal-only option in common configuration.");
+    if (typeof value !== "string") fail(key, `Expected a string for ${key}.`);
+    values[key] = value.trim();
+  }
+  const username = (values.username ?? "").toLowerCase();
+  if (!login(username)) fail("username", "Provide a GitHub login without @ or a URL.");
+  const scope = choice("scope", values.scope ?? CONFIG_SCHEMA.scope.default, CONFIG_SCHEMA.scope.values);
+  const period = choice("period", values.period ?? CONFIG_SCHEMA.period.default, CONFIG_SCHEMA.period.values);
+  const theme = choice("theme", values.theme ?? CONFIG_SCHEMA.theme.default, CONFIG_SCHEMA.theme.values);
+  const colors2 = { ...THEMES[theme] };
+  for (const key of ["bg", "text", "accent", "border"]) {
+    const color = values[key];
+    if (color !== void 0) {
+      if (!/^[\da-f]{6}$/i.test(color)) fail(key, "Colors require six hexadecimal digits without #.");
+      colors2[key] = color.toLowerCase();
+    }
+  }
+  const show = list("show", values.show ?? CONFIG_SCHEMA.show.default, 6, (item) => choice("show", item, CONFIG_SCHEMA.show.values)).map((item) => choice("show", item, CONFIG_SCHEMA.show.values));
+  if (!show.length) fail("show", "Select at least one visible section.");
+  const title = values.title ?? (scope === "profile" ? "GitHub profile" : "Selected repositories");
+  if (!title || [...title].length > CONFIG_SCHEMA.title.limit || [...title].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) fail("title", "Use a plain-text title of 1\u201380 characters without control characters.");
+  const excludeLanguages = list("exclude_languages", values.exclude_languages ?? "", 20, (item) => SUPPORTED_LANGUAGES.find((name) => name.toLowerCase() === item.toLowerCase()) ?? fail("exclude_languages", "Unsupported language exclusion name."));
+  const shared = { username, period, timezone: "UTC", theme, colors: colors2, show, title, excludeLanguages };
+  if (scope === "profile") {
+    if (Object.hasOwn(values, "repositories") || Object.hasOwn(values, "exclude_repos")) fail("scope", "Repository selection and exclusions require scope=repositories.");
+    return { ...shared, scope, repositories: [], excludeRepos: [], effectiveRepositories: [] };
+  }
+  const repositories = list("repositories", values.repositories ?? "", 20, (item) => repo("repositories", item));
+  if (!repositories.length) fail("repositories", "Repository scope requires an explicit selection.");
+  const excludeRepos = list("exclude_repos", values.exclude_repos ?? "", 20, (item) => repo("exclude_repos", item));
+  if (excludeRepos.some((name) => !repositories.includes(name))) fail("exclude_repos", "Every excluded repository must belong to the selection.");
+  const effectiveRepositories = repositories.filter((name) => !excludeRepos.includes(name));
+  if (!effectiveRepositories.length) fail("exclude_repos", "Exclusions cannot remove the entire selection.");
+  return { ...shared, scope, repositories, excludeRepos, effectiveRepositories };
+}
+function configurationFromActionInputs(inputs) {
+  return normalizeConfiguration(inputs);
+}
+
+// src/core/access.ts
+var AccessPolicyError = class extends Error {
+  constructor(message) {
+    super(message);
+    this.name = "AccessPolicyError";
+  }
+};
+function collectionAccessPolicy(config, context) {
+  if (typeof context.includePrivate !== "boolean" || context.environment !== "personal") {
+    throw new AccessPolicyError("Invalid collection access context.");
+  }
+  const evidence = context.evidence;
+  const profileActivity = config.scope === "profile" && config.show.some((section) => ["commits", "prs", "issues", "activity"].includes(section));
+  if (!context.includePrivate) {
+    if (evidence && !evidence.publicOnly) throw new AccessPolicyError("Public collection requires a credential verified to have no private access.");
+    if (profileActivity && !evidence?.publicProfile) throw new AccessPolicyError("Public profile activity access has not been verified.");
+    return Object.freeze({ scope: config.scope, visibility: "public", cache: "public", anonymousProfileCounts: config.scope === "profile" });
+  }
+  if (!evidence || evidence.publicOnly) throw new AccessPolicyError("Private collection requires an authorized credential.");
+  if (config.scope === "profile") {
+    if (profileActivity && !evidence.privateProfile) throw new AccessPolicyError("Private profile aggregate access has not been verified.");
+    if (config.show.some((section) => ["stars", "languages"].includes(section)) && !evidence.privateOwnedRepositories) {
+      throw new AccessPolicyError("Private owned-repository coverage has not been verified.");
+    }
+  } else {
+    const allowed = new Set(evidence.verifiedRepositories.map((name) => name.toLowerCase()));
+    if (config.effectiveRepositories.some((name) => !allowed.has(name))) {
+      throw new AccessPolicyError("Access to every effective selected repository must be verified for private collection.");
+    }
+  }
+  return Object.freeze({ scope: config.scope, visibility: "private-authorized", cache: "isolated-personal", anonymousProfileCounts: config.scope === "profile" });
+}
+var GitHubCredential = class {
+  #token;
+  constructor(token) {
+    if (!token || token.trim() !== token || /\s/.test(token)) throw new AccessPolicyError("Invalid credential format.");
+    this.#token = token;
+    Object.freeze(this);
+  }
+  headersFor(url) {
+    const target = new URL(url);
+    if (target.origin !== "https://api.github.com" || target.username || target.password) {
+      throw new AccessPolicyError("Credentials may only be attached to the GitHub API origin.");
+    }
+    return new Headers({ authorization: `Bearer ${this.#token}` });
+  }
+  toJSON() {
+    return "[redacted GitHub credential]";
+  }
+  toString() {
+    return "[redacted GitHub credential]";
+  }
+};
+function personalInputOptions(inputs) {
+  const common = Object.fromEntries(Object.entries(inputs).filter(([key]) => !["token", "include_private", "output"].includes(key)));
+  const flag = inputs.include_private;
+  if (flag !== void 0 && flag !== "true" && flag !== "false") throw new AccessPolicyError("include_private must be explicitly true or false.");
+  const token = inputs.token;
+  if (token !== void 0 && typeof token !== "string") throw new AccessPolicyError("Invalid credential input.");
+  const output = inputs.output ?? "assets/gitography.svg";
+  if (typeof output !== "string" || !output.trim() || [...output].some((character) => character.charCodeAt(0) < 32)) throw new AccessPolicyError("Invalid output path.");
+  return { common, includePrivate: flag === "true", output, credential: token ? new GitHubCredential(token) : null };
+}
+
+// src/action/inputs.ts
+function readActionInputs(environment) {
+  const common = {};
+  for (const key of Object.keys(CONFIG_SCHEMA)) {
+    const value = environment[`INPUT_${key.toUpperCase()}`]?.trim();
+    if (value) common[key] = value;
+  }
+  const personal = personalInputOptions({
+    ...common,
+    token: environment.INPUT_TOKEN?.trim() ?? "",
+    include_private: environment.INPUT_INCLUDE_PRIVATE?.trim() || "false",
+    output: environment.INPUT_OUTPUT?.trim() || "assets/gitography.svg"
+  });
+  return { config: configurationFromActionInputs(personal.common), includePrivate: personal.includePrivate, output: personal.output, credential: personal.credential };
+}
+
+// src/node/output.ts
+var fs = __toESM(require("node:fs/promises"), 1);
+var import_node_path = require("node:path");
+var import_node_crypto = require("node:crypto");
+var failures = {
+  path: "Provide a valid output file path.",
+  inspect: "Could not inspect the output destination.",
+  type: "The output destination must be a regular file or a new file, not a directory or symbolic link.",
+  directory: "Could not create the output directory.",
+  open: "Could not create a temporary output file.",
+  write: "Could not write the complete temporary output file.",
+  sync: "Could not flush the temporary output file.",
+  close: "Could not close the temporary output file.",
+  replace: "Could not replace the output file."
+};
+var OutputError = class extends Error {
+  code;
+  constructor(code, cleanupFailed = false) {
+    super(`${failures[code]} Previous output was not replaced.${cleanupFailed ? " Temporary-file cleanup also failed." : ""}`);
+    this.name = "OutputError";
+    this.code = code;
+  }
+};
+function missing(error) {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+function resolveOutputPath(input) {
+  if (typeof input !== "string" || !input.trim() || [...input].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127) || input.endsWith(import_node_path.sep) || process.platform === "win32" && input.endsWith("/")) throw new OutputError("path");
+  const target = (0, import_node_path.resolve)(input);
+  if (target === (0, import_node_path.dirname)(target) || [".", ".."].includes((0, import_node_path.basename)(input))) throw new OutputError("path");
+  if (process.platform === "win32") {
+    const components = (0, import_node_path.relative)((0, import_node_path.parse)(target).root, target).split(/[\\/]/);
+    if (/^\\\\[?.]\\/.test(input) || components.some((part) => /[<>:"|?*]/.test(part) || /[. ]$/.test(part) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part))) throw new OutputError("path");
+  }
+  return target;
+}
+async function checkOutputTarget(target, filesystem = fs) {
+  let metadata;
+  try {
+    metadata = await filesystem.lstat(target);
+  } catch (error) {
+    if (!missing(error)) throw new OutputError("inspect");
+    let parent = (0, import_node_path.dirname)(target);
+    for (; ; ) {
+      try {
+        if (!(await filesystem.stat(parent)).isDirectory()) throw new OutputError("inspect");
+        return;
+      } catch (parentError) {
+        if (!missing(parentError) || parent === (0, import_node_path.dirname)(parent)) throw new OutputError("inspect");
+        parent = (0, import_node_path.dirname)(parent);
+      }
+    }
+  }
+  if (!metadata.isFile()) throw new OutputError("type");
+}
+async function writeSvgAtomically(target, svg, filesystem = fs, guard) {
+  await guard?.();
+  await checkOutputTarget(target, filesystem);
+  const temporary = (0, import_node_path.join)((0, import_node_path.dirname)(target), `.gitography-${(0, import_node_crypto.randomUUID)()}.tmp`);
+  let handle;
+  let owned = false;
+  let stage = "directory";
+  let failure;
+  let cleanupFailed = false;
+  try {
+    await filesystem.mkdir((0, import_node_path.dirname)(target), { recursive: true });
+    await guard?.();
+    stage = "open";
+    handle = await filesystem.open(temporary, "wx", 384);
+    owned = true;
+    stage = "write";
+    await handle.writeFile(svg, "utf8");
+    stage = "sync";
+    await handle.sync();
+    stage = "close";
+    await handle.close();
+    handle = void 0;
+    stage = "inspect";
+    await guard?.();
+    await checkOutputTarget(target, filesystem);
+    stage = "replace";
+    await filesystem.rename(temporary, target);
+    owned = false;
+  } catch (error) {
+    failure = error instanceof OutputError ? error.code : stage;
+  } finally {
+    if (handle) {
+      try {
+        await handle.close();
+      } catch {
+        cleanupFailed = true;
+      }
+    }
+    if (owned) {
+      try {
+        await guard?.();
+        await filesystem.unlink(temporary);
+      } catch (error) {
+        if (!missing(error)) cleanupFailed = true;
+      }
+    }
+  }
+  if (failure) throw new OutputError(failure, cleanupFailed);
+}
+
+// src/action/errors.ts
+var ActionError = class extends Error {
+};
+function actionErrorMessage(error) {
+  return error instanceof ActionError || error instanceof ConfigurationError || error instanceof AccessPolicyError || error instanceof OutputError ? error.message : "Gitography Action failed. No success outputs were confirmed.";
+}
+function escapeCommandData(value) {
+  return value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
+}
+
+// src/action/workspace.ts
+var import_promises = require("node:fs/promises");
+var import_node_path2 = require("node:path");
+async function resolveWorkspaceOutput(workspaceInput, output) {
+  if (!workspaceInput || !(0, import_node_path2.isAbsolute)(workspaceInput)) throw new ActionError("GITHUB_WORKSPACE must identify an existing absolute workspace directory.");
+  let workspace;
+  try {
+    workspace = await (0, import_promises.realpath)(workspaceInput);
+    if (!(await (0, import_promises.stat)(workspace)).isDirectory()) throw new Error();
+  } catch {
+    throw new ActionError("GITHUB_WORKSPACE is unavailable or is not a directory.");
+  }
+  const portable = output.replaceAll("\\", "/");
+  if ((0, import_node_path2.isAbsolute)(portable) || import_node_path2.win32.isAbsolute(output) || /^[a-z]:/i.test(output) || portable.split("/").includes("..") || portable.endsWith("/") || [".", ".."].includes(portable.split("/").at(-1) ?? "")) {
+    throw new ActionError("Action output must be a relative file path inside the workspace without parent traversal.");
+  }
+  resolveOutputPath(portable);
+  const target = resolveOutputPath((0, import_node_path2.join)(workspace, portable));
+  const outputPath = (0, import_node_path2.relative)(workspace, target).split(import_node_path2.sep).join("/");
+  if (!outputPath || outputPath.startsWith("../") || (0, import_node_path2.isAbsolute)(outputPath)) throw new ActionError("Action output must remain inside the workspace.");
+  const result = { workspace, target, outputPath };
+  await checkWorkspaceOutput(result);
+  return result;
+}
+async function checkWorkspaceOutput(output) {
+  try {
+    const root = await (0, import_promises.lstat)(output.workspace);
+    if (!root.isDirectory() || root.isSymbolicLink()) throw new Error();
+  } catch {
+    throw new ActionError("The workspace directory changed or is unavailable.");
+  }
+  let current = output.workspace;
+  const components = output.outputPath.split("/");
+  for (const [index, component] of components.entries()) {
+    current = (0, import_node_path2.join)(current, component);
+    try {
+      const metadata = await (0, import_promises.lstat)(current);
+      const last = index === components.length - 1;
+      if (metadata.isSymbolicLink() || (last ? !metadata.isFile() : !metadata.isDirectory())) {
+        throw new ActionError("Action output cannot use symbolic links, junctions, or nonregular destinations.");
+      }
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
+      if (error instanceof ActionError) throw error;
+      throw new ActionError("Could not verify workspace output containment.");
+    }
+  }
+}
+
+// src/core/github-client.ts
+var API_ORIGIN = "https://api.github.com";
+var API_VERSION = "2026-03-10";
+var GitHubHttpError = class extends Error {
+  status;
+  constructor(status) {
+    super(`GitHub returned HTTP ${status}; no complete result is available.`);
+    this.name = "GitHubHttpError";
+    this.status = status;
+  }
+};
+function object(value) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("Unexpected GitHub response shape.");
+  }
+  return value;
+}
+function count(value) {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error("Unexpected GitHub count.");
+  }
+  return value;
+}
+function headerCount(headers, key) {
+  const value = headers.get(key);
+  if (value === null || !/^\d+$/.test(value)) return null;
+  const number = Number(value);
+  return Number.isSafeInteger(number) ? number : null;
+}
+function normalizeGitHubUsername(value) {
+  const username = value.trim();
+  if (!/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(username)) {
+    throw new Error("Invalid GitHub username. Enter only the account name (for example, geckod22), without @ or a URL.");
+  }
+  return username;
+}
+function validateOptions(options) {
+  if (normalizeGitHubUsername(options.username) !== options.username) {
+    throw new Error("GitHub username must not contain surrounding whitespace.");
+  }
+  if (!Number.isInteger(options.timeoutMs ?? 2e4) || (options.timeoutMs ?? 2e4) < 1 || (options.timeoutMs ?? 2e4) > 2e4) {
+    throw new Error("GitHub timeout must be an integer between 1 and 20000 milliseconds.");
+  }
+  if (options.token && /[^\x21-\x7e]/.test(options.token)) throw new Error("Invalid GitHub credential format.");
+  for (const [value, max] of [
+    [options.perPage ?? 100, 100],
+    [options.maxPages ?? 10, 100],
+    [options.maxLanguageRequests ?? 10, 100]
+  ]) {
+    if (value === void 0 || max === void 0 || !Number.isInteger(value) || value < 1 || value > max) {
+      throw new Error("GitHub request limits must be positive integers within the documented bounds.");
+    }
+  }
+}
+function createClient(options) {
+  validateOptions(options);
+  const measurements = [];
+  let requestCount = 0;
+  return {
+    measurements,
+    get requestCount() {
+      return requestCount;
+    },
+    async request(url, body) {
+      const target = new URL(url);
+      if (target.origin !== API_ORIGIN || target.username || target.password || target.hash) throw new Error("Refusing an unsafe GitHub API URL.");
+      const started = performance.now();
+      const headers = new Headers({
+        accept: "application/vnd.github+json",
+        "user-agent": "gitography",
+        "x-github-api-version": API_VERSION
+      });
+      if (options.token) headers.set("authorization", `Bearer ${options.token}`);
+      if (body !== void 0) headers.set("content-type", "application/json");
+      let response;
+      requestCount++;
+      try {
+        response = await (options.transport ?? fetch)(url, {
+          method: body === void 0 ? "GET" : "POST",
+          headers,
+          ...body === void 0 ? {} : { body: JSON.stringify(body) },
+          // Keep redirects manual; non-2xx responses are rejected below.
+          redirect: "manual",
+          signal: AbortSignal.timeout(options.timeoutMs ?? 2e4)
+        });
+      } catch {
+        throw new Error("GitHub request failed or timed out; check network access and trusted certificates.");
+      }
+      const reset = headerCount(response.headers, "x-ratelimit-reset");
+      measurements.push({
+        resource: response.headers.get("x-ratelimit-resource") ?? "unknown",
+        status: response.status,
+        durationMs: Math.round(performance.now() - started),
+        limit: headerCount(response.headers, "x-ratelimit-limit"),
+        remaining: headerCount(response.headers, "x-ratelimit-remaining"),
+        used: headerCount(response.headers, "x-ratelimit-used"),
+        resetAt: reset === null || reset > 864e10 ? null : new Date(reset * 1e3).toISOString(),
+        retryAfter: response.headers.get("retry-after")
+      });
+      if (!response.ok) throw new GitHubHttpError(response.status);
+      let value;
+      try {
+        value = await response.json();
+      } catch {
+        throw new Error("GitHub returned invalid JSON.");
+      }
+      const link = response.headers.get("link") ?? "";
+      const nextLinks = [...link.matchAll(/<([^>]+)>\s*;\s*rel="([^"]+)"/g)].filter((match) => match[2]?.split(/\s+/).includes("next"));
+      if (nextLinks.length > 1 || /\bnext\b/.test(link) && !nextLinks.length) throw new Error("Invalid GitHub pagination header.");
+      const next = nextLinks[0]?.[1] ?? null;
+      return { value, next, oauthScopes: response.headers.get("x-oauth-scopes") };
+    }
+  };
+}
+
+// src/core/results.ts
+var COLLECTION_ISSUES = {
+  "not-requested": "This metric was not requested.",
+  "permission-denied": "The credential cannot access all required data.",
+  "rate-limited": "The upstream API quota or rate limit was reached.",
+  timeout: "Data collection timed out.",
+  "upstream-error": "The upstream API failed.",
+  "invalid-response": "The upstream response could not be validated.",
+  "pagination-limit": "Data collection stopped before every page was retrieved.",
+  "coverage-unknown": "Complete data coverage could not be established.",
+  "unsupported-metric": "This metric is not available in the selected mode."
+};
+function createActivityPeriod(now) {
+  const to = now.toISOString();
+  const endDay = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const first = new Date(endDay - 364 * 864e5);
+  let year = first.getUTCFullYear();
+  let month = first.getUTCMonth() + 1;
+  let day = first.getUTCDate();
+  const dates = [];
+  while (dates.length < 365) {
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const lastDay = month === 2 ? leap ? 29 : 28 : [4, 6, 9, 11].includes(month) ? 30 : 31;
+    const isoYear = year >= 0 && year <= 9999 ? String(year).padStart(4, "0") : (year < 0 ? "-" : "+") + String(Math.abs(year)).padStart(6, "0");
+    const prefix = `${isoYear}-${String(month).padStart(2, "0")}-`;
+    for (; day <= lastDay && dates.length < 365; day++) dates.push((prefix + String(day).padStart(2, "0")).slice(0, 10));
+    day = 1;
+    if (++month === 13) {
+      month = 1;
+      year++;
+    }
+  }
+  return { id: "last-year", timezone: "UTC", from: `${dates[0]}T00:00:00.000Z`, to, dates, todayPartial: true };
+}
+function timestamp(value) {
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) throw new Error("Invalid result timestamp.");
+  return new Date(value).toISOString();
+}
+function nonnegative(value) {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error("Metric counts must be nonnegative safe integers.");
+  return value;
+}
+function issues(codes, partial) {
+  if (!codes.length || codes.some((code) => !Object.hasOwn(COLLECTION_ISSUES, code) || partial && code === "not-requested")) {
+    throw new Error("Invalid collection issue codes.");
+  }
+  return [...new Set(codes)];
+}
+function unavailableMetric(codes) {
+  return { status: "unavailable", value: null, issues: issues(codes, false), provenance: null };
+}
+function measuredMetric(value, provenance, incomplete) {
+  if (!["rest", "graphql"].includes(provenance.source)) throw new Error("Invalid metric source.");
+  const origin = { source: provenance.source, observedAt: timestamp(provenance.observedAt) };
+  return incomplete === void 0 ? { status: "complete", value, issues: [], provenance: origin } : { status: "partial", value, issues: issues(incomplete, true), provenance: origin };
+}
+function countValue(value) {
+  return nonnegative(value);
+}
+function calendarValue(period, counts) {
+  const keys = Object.keys(counts);
+  const dates = new Set(period.dates);
+  if (period.dates.length !== 365 || dates.size !== 365 || keys.length !== 365 || keys.some((date) => !dates.has(date))) {
+    throw new Error("A calendar must cover exactly the 365 period dates.");
+  }
+  const days = period.dates.map((date) => ({ date, count: nonnegative(counts[date] ?? NaN) }));
+  const total = days.reduce((sum, day) => nonnegative(sum + day.count), 0);
+  return { days, total };
+}
+function createDataSnapshot(config, policy, now, metrics, period = createActivityPeriod(now)) {
+  if (config.scope !== policy.scope || policy.visibility === "private-authorized" && policy.cache !== "isolated-personal" || policy.visibility === "public" && policy.cache !== "public") throw new Error("Snapshot access policy mismatch.");
+  if (!Number.isFinite(Date.parse(period.to)) || Date.parse(period.to) > now.getTime()) throw new Error("Snapshot period is later than collection.");
+  const requested = config.show.map((section) => metrics[section]);
+  for (const metric of Object.values(metrics)) {
+    if (metric.provenance && Date.parse(metric.provenance.observedAt) > now.getTime()) throw new Error("Metric observation is later than snapshot collection.");
+  }
+  const anyValue = requested.some((metric) => metric.status !== "unavailable");
+  const complete = requested.every((metric) => metric.status === "complete");
+  return {
+    schemaVersion: 1,
+    username: config.username,
+    scope: config.scope,
+    activityDefinition: config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity",
+    visibility: policy.visibility,
+    cache: policy.cache,
+    collectedAt: now.toISOString(),
+    period,
+    selectedRepositoryCount: config.scope === "repositories" ? config.effectiveRepositories.length : null,
+    status: complete ? "complete" : anyValue ? "partial" : "unavailable",
+    metrics
+  };
+}
+
+// src/core/languages.ts
+function aggregateLanguages(repositories, excluded = []) {
+  const blocked = new Set(excluded.map((name) => name.toLowerCase()));
+  const totals = /* @__PURE__ */ new Map();
+  for (const languages of repositories) for (const item of languages) {
+    if (!item.name.trim() || [...item.name].some((char) => char.charCodeAt(0) < 32)) throw new Error("Invalid language name.");
+    const bytes = countValue(item.bytes);
+    const key = item.name.toLowerCase();
+    if (blocked.has(key) || bytes === 0) continue;
+    const previous = totals.get(key);
+    totals.set(key, { name: previous?.name ?? item.name, bytes: countValue((previous?.bytes ?? 0) + bytes) });
+  }
+  return [...totals.values()].sort((a, b) => b.bytes - a.bytes || a.name.localeCompare(b.name, "en"));
+}
+function languageShares(languages) {
+  const sorted = aggregateLanguages([languages]);
+  const total = sorted.reduce((sum, item) => countValue(sum + item.bytes), 0);
+  if (!total) return [];
+  const display = sorted.length > 6 ? [...sorted.slice(0, 5), { name: "Other", bytes: sorted.slice(5).reduce((sum, item) => countValue(sum + item.bytes), 0) }] : sorted;
+  const units = display.map((item) => item.bytes / total * 1e3);
+  const rounded = units.map(Math.floor);
+  const remainder = 1e3 - rounded.reduce((sum, value) => sum + value, 0);
+  const order = units.map((value, index) => ({ index, fraction: value - Math.floor(value) })).sort((a, b) => b.fraction - a.fraction || a.index - b.index);
+  for (const item of order.slice(0, remainder)) rounded[item.index] = (rounded[item.index] ?? 0) + 1;
+  return display.map((item, index) => ({ ...item, percentage: (rounded[index] ?? 0) / 10 }));
+}
+
+// src/core/profile-response.ts
+function profileCollection(value, period) {
+  const envelope = object(value);
+  if ("errors" in envelope) throw new Error("Profile query failed; partial data was rejected.");
+  const collection = object(object(object(envelope.data).user).contributionsCollection);
+  if (typeof collection.startedAt !== "string" || typeof collection.endedAt !== "string" || Date.parse(collection.startedAt) !== Date.parse(period.from) || Math.floor(Date.parse(collection.endedAt) / 1e3) !== Math.floor(Date.parse(period.to) / 1e3)) throw new Error("Profile period mismatch.");
+  return collection;
+}
+function profileCalendar(collection, period) {
+  const calendar = object(collection.contributionCalendar);
+  if (!Array.isArray(calendar.weeks)) throw new Error("Invalid calendar weeks.");
+  const counts = {};
+  const dates = new Set(period.dates);
+  for (const raw of calendar.weeks) {
+    const days = object(raw).contributionDays;
+    if (!Array.isArray(days)) throw new Error("Invalid calendar days.");
+    for (const rawDay of days) {
+      const day = object(rawDay);
+      if (typeof day.date !== "string" || !dates.has(day.date) || Object.hasOwn(counts, day.date)) throw new Error("Missing, duplicate, or invalid calendar date.");
+      counts[day.date] = count(day.contributionCount);
+    }
+  }
+  const result = calendarValue(period, counts);
+  if (result.total !== count(calendar.totalContributions)) throw new Error("Inconsistent profile calendar.");
+  return result;
+}
+
+// src/core/repository-activity.ts
+async function collectRepositoryActivity(options) {
+  if (!/^[\w.-]+\/[\w.-]+$/.test(options.repository)) throw new Error("Use owner/repository.");
+  const kinds = new Set(options.kinds ?? ["commits", "pullRequests", "issues"]);
+  if (!kinds.size || [...kinds].some((kind) => !["commits", "pullRequests", "issues"].includes(kind))) throw new Error("Invalid activity selection.");
+  const base = { semantics: "selected-repository-activity-not-profile-contributions" };
+  const empty = { commits: 0, pullRequests: 0, issues: 0 };
+  const days = Object.fromEntries(options.window.dates.map((day) => [day, 0]));
+  if (options.excludeRepositories.some((name) => name.toLowerCase() === options.repository.toLowerCase())) {
+    return { ...base, status: "complete", reason: null, excluded: true, counts: empty, calendar: days, requestCount: 0 };
+  }
+  const client = createClient(options);
+  const root = `${API_ORIGIN}/repos/${options.repository.split("/").map(encodeURIComponent).join("/")}`;
+  const counts = { ...empty };
+  const seen = /* @__PURE__ */ new Set();
+  let partial = false;
+  const from = Date.parse(options.window.from);
+  const to = Date.parse(options.window.to);
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new Error("Invalid activity interval.");
+  const add = (kind, id, time) => {
+    const validId = kind === "commits" ? typeof id === "string" && id.trim().length > 0 : typeof id === "number" && Number.isSafeInteger(id) && id > 0;
+    if (!validId || typeof time !== "string") throw new Error("Malformed activity record.");
+    const instant = Date.parse(time);
+    if (!Number.isFinite(instant)) throw new Error("Malformed activity timestamp.");
+    if (instant < from || instant > to) return;
+    const key = `${kind}:${id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const day = new Date(instant).toISOString().slice(0, 10);
+    if (!Object.hasOwn(days, day)) throw new Error("Activity falls outside the calendar.");
+    counts[kind] = countValue(counts[kind] + 1);
+    days[day] = countValue((days[day] ?? 0) + 1);
+  };
+  const authoredByUser = (value) => {
+    if (value === null) return false;
+    const login2 = object(value).login;
+    if (typeof login2 !== "string") throw new Error("Malformed activity author.");
+    return login2.toLowerCase() === options.username.toLowerCase();
+  };
+  const collect = async (route, parameters) => {
+    const initial = new URL(`${root}/${route}`);
+    for (const [key, value] of Object.entries(parameters)) initial.searchParams.set(key, value);
+    initial.searchParams.set("per_page", String(options.perPage ?? 100));
+    let next = initial.href;
+    const visited = /* @__PURE__ */ new Set();
+    while (next && visited.size < (options.maxPages ?? 10)) {
+      const link = new URL(next);
+      const page = link.searchParams.get("page") ?? "1";
+      if (link.origin !== API_ORIGIN || link.username || link.password || link.hash || link.searchParams.getAll("page").length > 1 || link.pathname !== initial.pathname && !new RegExp(`^/repositories/\\d+/${route}$`).test(link.pathname) || !/^[1-9]\d*$/.test(page) || Number(page) !== visited.size + 1) throw new Error("Unsafe activity pagination.");
+      visited.add(page);
+      const url = new URL(initial);
+      url.searchParams.set("page", page);
+      const result = await client.request(url.href);
+      if (!Array.isArray(result.value)) throw new Error("Malformed activity list.");
+      for (const raw of result.value) {
+        const item = object(raw);
+        if (route === "commits") {
+          if (authoredByUser(item.author)) add("commits", item.sha, object(object(item.commit).committer).date);
+        } else if (authoredByUser(item.user)) {
+          if (route === "issues" && "pull_request" in item) continue;
+          add(route === "pulls" ? "pullRequests" : "issues", item.number, item.created_at);
+        }
+      }
+      next = result.next;
+    }
+    if (next) partial = true;
+  };
+  try {
+    const metadata = object((await client.request(root)).value);
+    if (typeof metadata.private !== "boolean" || kinds.has("commits") && (typeof metadata.default_branch !== "string" || !metadata.default_branch) || typeof metadata.full_name !== "string" || metadata.full_name.toLowerCase() !== options.repository.toLowerCase()) {
+      throw new Error("Repository metadata did not match the selected repository.");
+    }
+    if (metadata.private && (!options.includePrivate || !options.token)) {
+      throw new Error("Private activity requires an explicit opt-in and an authorized token.");
+    }
+    if (kinds.has("commits")) await collect("commits", { sha: String(metadata.default_branch), author: options.username, since: options.window.from, until: options.window.to });
+    if (kinds.has("pullRequests")) await collect("pulls", { state: "all", sort: "created", direction: "desc" });
+    if (kinds.has("issues")) await collect("issues", { state: "all", sort: "created", direction: "desc", creator: options.username });
+    return {
+      ...base,
+      status: partial ? "partial" : "complete",
+      reason: partial ? "Activity page cap reached; exact totals are unavailable." : null,
+      excluded: false,
+      counts: partial ? null : counts,
+      calendar: partial || kinds.size !== 3 ? null : days,
+      requestCount: client.requestCount
+    };
+  } catch (error) {
+    return { ...base, status: "error", reason: error instanceof Error ? error.message : "Repository activity failed.", excluded: false, counts: null, calendar: null, requestCount: client.requestCount };
+  }
+}
+
+// src/core/public-repositories.ts
+async function publicRepositories(config, client) {
+  const repositories = [];
+  const seen = /* @__PURE__ */ new Set();
+  const accept = (raw, expected) => {
+    const repo2 = object(raw);
+    if (repo2.private !== false || typeof repo2.full_name !== "string" || !/^[\w.-]+\/[\w.-]{1,100}$/.test(repo2.full_name) || [".", ".."].includes(repo2.full_name.split("/")[1] ?? "")) {
+      throw new Error("Public repository visibility or identity mismatch.");
+    }
+    const name = repo2.full_name.toLowerCase();
+    if (expected ? name !== expected : name.split("/")[0] !== config.username) throw new Error("Unexpected repository ownership.");
+    if (config.scope === "profile" && (typeof object(repo2.owner).login !== "string" || String(object(repo2.owner).login).toLowerCase() !== config.username)) throw new Error("Unexpected repository ownership.");
+    if (seen.has(name)) throw new Error("Duplicate public repository; complete totals cannot be established.");
+    seen.add(name);
+    repositories.push(repo2);
+  };
+  if (config.scope === "repositories") {
+    for (const name of config.effectiveRepositories) accept((await client.request(`${API_ORIGIN}/repos/${name}`)).value, name);
+    return repositories;
+  }
+  const initial = new URL(`${API_ORIGIN}/users/${config.username}/repos?type=owner&sort=full_name&per_page=100&page=1`);
+  let next = initial.href;
+  const visited = /* @__PURE__ */ new Set();
+  while (next) {
+    if (visited.size >= 10) throw new Error("Public repository pagination limit reached; totals are incomplete.");
+    const link = new URL(next);
+    const page = link.searchParams.get("page") ?? "1";
+    if (link.origin !== API_ORIGIN || link.username || link.password || link.hash || link.searchParams.getAll("page").length > 1 || link.pathname !== initial.pathname && !/^\/user\/\d+\/repos$/.test(link.pathname) || !/^[1-9]\d*$/.test(page) || Number(page) !== visited.size + 1) throw new Error("Unsafe public repository pagination.");
+    visited.add(page);
+    const url = new URL(initial);
+    url.searchParams.set("page", page);
+    const result = await client.request(url.href);
+    if (!Array.isArray(result.value)) throw new Error("Invalid public repository list.");
+    for (const raw of result.value) accept(raw);
+    next = result.next;
+  }
+  return repositories;
+}
+
+// src/core/overview-data.ts
+function demoOverview(config, now) {
+  const provenance = { source: "rest", observedAt: now.toISOString() };
+  const metrics = {
+    stars: measuredMetric(1284, provenance),
+    commits: measuredMetric(642, provenance),
+    prs: measuredMetric(38, provenance),
+    issues: measuredMetric(16, provenance),
+    languages: unavailableMetric(["not-requested"]),
+    activity: unavailableMetric(["not-requested"])
+  };
+  const policy = { scope: config.scope, visibility: "public", cache: "public", anonymousProfileCounts: config.scope === "profile" };
+  return createDataSnapshot(config, policy, now, metrics);
+}
+async function collectPublicOverview(config, options = {}) {
+  if (config.scope !== "repositories") throw new Error("Live collection currently requires scope=repositories. Use --demo for a profile preview.");
+  const policy = collectionAccessPolicy(config, { environment: "personal", includePrivate: false, evidence: null });
+  const clock = options.now ?? (() => /* @__PURE__ */ new Date());
+  const started = clock();
+  const window = createActivityPeriod(started);
+  const client = createClient({ username: config.username, ...options.transport ? { transport: options.transport } : {} });
+  const totals = { stars: 0, commits: 0, prs: 0, issues: 0 };
+  const days = Object.fromEntries(window.dates.map((date) => [date, 0]));
+  const needsActivity = options.includeCalendar || config.show.some((key) => ["commits", "prs", "issues"].includes(key));
+  for (const metadata of await publicRepositories(config, client)) {
+    const repository2 = String(metadata.full_name).toLowerCase();
+    if (config.show.includes("stars")) {
+      if (typeof metadata.stargazers_count !== "number") throw new Error("Invalid public repository star count.");
+      totals.stars = countValue(totals.stars + countValue(metadata.stargazers_count));
+    }
+    if (!needsActivity) continue;
+    const activity = await collectRepositoryActivity({ username: config.username, repository: repository2, includePrivate: false, excludeRepositories: [], window, ...options.transport ? { transport: options.transport } : {} });
+    if (activity.status !== "complete" || !activity.counts) throw new Error("Public repository activity is incomplete. Previous output is preserved.");
+    totals.commits = countValue(totals.commits + activity.counts.commits);
+    totals.prs = countValue(totals.prs + activity.counts.pullRequests);
+    totals.issues = countValue(totals.issues + activity.counts.issues);
+    if (options.includeCalendar) {
+      if (!activity.calendar) throw new Error("Public repository calendar is incomplete.");
+      for (const day of calendarValue(window, activity.calendar).days) days[day.date] = countValue((days[day.date] ?? 0) + day.count);
+    }
+  }
+  const provenance = { source: "rest", observedAt: started.toISOString() };
+  const snapshot = createDataSnapshot(config, policy, clock(), {
+    stars: config.show.includes("stars") ? measuredMetric(totals.stars, provenance) : unavailableMetric(["not-requested"]),
+    commits: config.show.includes("commits") ? measuredMetric(totals.commits, provenance) : unavailableMetric(["not-requested"]),
+    prs: config.show.includes("prs") ? measuredMetric(totals.prs, provenance) : unavailableMetric(["not-requested"]),
+    issues: config.show.includes("issues") ? measuredMetric(totals.issues, provenance) : unavailableMetric(["not-requested"]),
+    languages: unavailableMetric(["not-requested"]),
+    activity: options.includeCalendar ? measuredMetric(calendarValue(window, days), provenance) : unavailableMetric(["not-requested"])
+  }, window);
+  return snapshot;
+}
+
+// src/core/profile-overview.ts
+var QUERY = `query PublicOverview($login: String!, $from: DateTime!, $to: DateTime!) {
+ user(login: $login) { contributionsCollection(from: $from, to: $to) {
+  startedAt endedAt totalCommitContributions totalIssueContributions totalPullRequestContributions
+ } }
+}`;
+async function collectProfileOverview(config, options) {
+  if (config.scope !== "profile") throw new Error("Profile collection requires profile scope.");
+  const needsActivity = config.show.some((key) => ["commits", "prs", "issues"].includes(key));
+  if (needsActivity && (!options.publicOnlyConfirmed || !options.token)) throw new Error("Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.");
+  const clock = options.now ?? (() => /* @__PURE__ */ new Date());
+  const started = clock();
+  const period = createActivityPeriod(started);
+  const client = createClient({ username: config.username, ...needsActivity && options.token ? { token: options.token } : {}, ...options.transport ? { transport: options.transport } : {} });
+  const number = (value) => {
+    if (typeof value !== "number") throw new Error("Invalid profile count.");
+    return countValue(value);
+  };
+  const counts = { commits: 0, prs: 0, issues: 0 };
+  if (needsActivity) {
+    const result = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY, variables: { login: config.username, from: period.from, to: period.to } });
+    const envelope = object(result.value);
+    if ("errors" in envelope) throw new Error("Profile query failed; partial data was rejected.");
+    const data = object(envelope.data);
+    if (data.user === null) throw new Error("GitHub profile not found.");
+    const contributions = object(object(data.user).contributionsCollection);
+    if (typeof contributions.startedAt !== "string" || typeof contributions.endedAt !== "string" || Date.parse(contributions.startedAt) !== Date.parse(period.from) || Math.floor(Date.parse(contributions.endedAt) / 1e3) !== Math.floor(Date.parse(period.to) / 1e3)) {
+      throw new Error("Profile activity period did not match the requested interval.");
+    }
+    counts.commits = number(contributions.totalCommitContributions);
+    counts.prs = number(contributions.totalPullRequestContributions);
+    counts.issues = number(contributions.totalIssueContributions);
+  }
+  let stars = 0;
+  if (config.show.includes("stars")) for (const repo2 of await publicRepositories(config, client)) {
+    stars = countValue(stars + number(repo2.stargazers_count));
+  }
+  const finished = clock();
+  const policy = collectionAccessPolicy(config, { environment: "personal", includePrivate: false, evidence: needsActivity ? {
+    publicOnly: options.publicOnlyConfirmed,
+    publicProfile: true,
+    privateProfile: false,
+    privateOwnedRepositories: false,
+    verifiedRepositories: []
+  } : null });
+  const snapshot = createDataSnapshot(config, policy, finished, {
+    stars: config.show.includes("stars") ? measuredMetric(stars, { source: "rest", observedAt: started.toISOString() }) : unavailableMetric(["not-requested"]),
+    commits: config.show.includes("commits") ? measuredMetric(counts.commits, { source: "graphql", observedAt: started.toISOString() }) : unavailableMetric(["not-requested"]),
+    prs: config.show.includes("prs") ? measuredMetric(counts.prs, { source: "graphql", observedAt: started.toISOString() }) : unavailableMetric(["not-requested"]),
+    issues: config.show.includes("issues") ? measuredMetric(counts.issues, { source: "graphql", observedAt: started.toISOString() }) : unavailableMetric(["not-requested"]),
+    languages: unavailableMetric(["not-requested"]),
+    activity: unavailableMetric(["not-requested"])
+  }, period);
+  return snapshot;
+}
+
+// src/core/language-data.ts
+async function collectLanguages(config, options = {}) {
+  const clock = options.now ?? (() => /* @__PURE__ */ new Date());
+  const started = clock();
+  const lists = [];
+  const client = createClient({ username: config.username, ...options.transport ? { transport: options.transport } : {} });
+  if (options.demo) lists.push([{ name: "TypeScript", bytes: 5600 }, { name: "Python", bytes: 2400 }, { name: "JavaScript", bytes: 1200 }, { name: "CSS", bytes: 800 }]);
+  else {
+    const repositories = await publicRepositories(config, client);
+    const selected = [];
+    for (const repo2 of repositories) {
+      if (typeof repo2.fork !== "boolean") throw new Error("Invalid public language repository.");
+      if (!repo2.fork) selected.push(String(repo2.full_name).toLowerCase());
+    }
+    if (selected.length > 100) throw new Error("Language request cap exceeded.");
+    for (const name of selected) {
+      const response = await client.request(`${API_ORIGIN}/repos/${name}/languages`);
+      lists.push(Object.entries(object(response.value)).map(([language, bytes]) => {
+        if (typeof bytes !== "number") throw new Error("Invalid language byte count.");
+        return { name: language, bytes: countValue(bytes) };
+      }));
+    }
+  }
+  const finished = clock();
+  const snapshot = createDataSnapshot(config, { scope: config.scope, visibility: "public", cache: "public", anonymousProfileCounts: config.scope === "profile" }, finished, {
+    stars: unavailableMetric(["not-requested"]),
+    commits: unavailableMetric(["not-requested"]),
+    prs: unavailableMetric(["not-requested"]),
+    issues: unavailableMetric(["not-requested"]),
+    languages: measuredMetric(aggregateLanguages(lists, config.excludeLanguages), { source: "rest", observedAt: started.toISOString() }),
+    activity: unavailableMetric(["not-requested"])
+  });
+  return snapshot;
+}
+
+// src/core/calendar-data.ts
+var QUERY2 = `query Calendar($login: String!, $from: DateTime!, $to: DateTime!) {
+ user(login: $login) { contributionsCollection(from: $from, to: $to) {
+  startedAt endedAt contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }
+ } }
+}`;
+async function collectCalendar(config, options = {}) {
+  const clock = options.now ?? (() => /* @__PURE__ */ new Date());
+  const started = clock();
+  const period = createActivityPeriod(started);
+  const counts = Object.fromEntries(period.dates.map((date) => [date, 0]));
+  let validatedCalendar;
+  if (options.demo) period.dates.forEach((date, i) => {
+    counts[date] = i % 7 < 5 ? i * 17 % 11 : 0;
+  });
+  else if (config.scope === "profile") {
+    if (!options.token || options.publicOnlyConfirmed !== true) throw new Error("Profile calendar requires GITOGRAPHY_TOKEN and --public-token-only confirmation.");
+    if ([...options.token].some((char) => char.charCodeAt(0) < 33 || char.charCodeAt(0) > 126)) throw new Error("Invalid public credential format.");
+    const client = createClient({ username: config.username, token: options.token, ...options.transport ? { transport: options.transport } : {} });
+    const response = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY2, variables: { login: config.username, from: period.from, to: period.to } });
+    validatedCalendar = profileCalendar(profileCollection(response.value, period), period);
+  } else {
+    for (const repository2 of config.effectiveRepositories) {
+      const result = await collectRepositoryActivity({ username: config.username, repository: repository2, includePrivate: false, excludeRepositories: [], window: period, ...options.transport ? { transport: options.transport } : {} });
+      if (result.status !== "complete" || !result.calendar) throw new Error("Repository calendar collection is incomplete.");
+      const validated = calendarValue(period, result.calendar);
+      for (const day of validated.days) counts[day.date] = countValue((counts[day.date] ?? 0) + day.count);
+    }
+  }
+  const policy = options.demo ? { scope: config.scope, visibility: "public", cache: "public", anonymousProfileCounts: config.scope === "profile" } : collectionAccessPolicy(config, { environment: "personal", includePrivate: false, evidence: config.scope === "profile" ? {
+    publicOnly: options.publicOnlyConfirmed === true,
+    publicProfile: true,
+    privateProfile: false,
+    privateOwnedRepositories: false,
+    verifiedRepositories: []
+  } : null });
+  const snapshot = createDataSnapshot(config, policy, clock(), {
+    stars: unavailableMetric(["not-requested"]),
+    commits: unavailableMetric(["not-requested"]),
+    prs: unavailableMetric(["not-requested"]),
+    issues: unavailableMetric(["not-requested"]),
+    languages: unavailableMetric(["not-requested"]),
+    activity: measuredMetric(validatedCalendar ?? calendarValue(period, counts), { source: config.scope === "profile" && !options.demo ? "graphql" : "rest", observedAt: started.toISOString() })
+  }, period);
+  return snapshot;
+}
+
+// src/core/card-data.ts
+async function collectCard(config, options = {}) {
+  const clock = options.now ?? (() => /* @__PURE__ */ new Date());
+  const started = clock();
+  const period = createActivityPeriod(started);
+  const shared = { ...options, now: () => started };
+  const metrics = {
+    stars: unavailableMetric(["not-requested"]),
+    commits: unavailableMetric(["not-requested"]),
+    prs: unavailableMetric(["not-requested"]),
+    issues: unavailableMetric(["not-requested"]),
+    languages: unavailableMetric(["not-requested"]),
+    activity: unavailableMetric(["not-requested"])
+  };
+  const overview = config.show.filter((key) => key !== "languages" && key !== "activity");
+  const activity = config.show.includes("activity");
+  if (!options.demo && config.scope === "profile" && (overview.some((key) => key !== "stars") || activity) && (!options.token || options.publicOnlyConfirmed !== true)) {
+    throw new Error("Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.");
+  }
+  let repositoryCalendar;
+  if (overview.length) {
+    const sectionConfig = { ...config, show: overview };
+    const snapshot2 = options.demo ? demoOverview(sectionConfig, started) : config.scope === "profile" ? await collectProfileOverview(sectionConfig, {
+      ...shared,
+      token: options.token,
+      publicOnlyConfirmed: options.publicOnlyConfirmed === true
+    }) : await collectPublicOverview(sectionConfig, { ...shared, includeCalendar: activity });
+    for (const key of overview) metrics[key] = snapshot2.metrics[key];
+    if (!options.demo && config.scope === "repositories" && activity) repositoryCalendar = snapshot2;
+  }
+  if (config.show.includes("languages")) {
+    const snapshot2 = await collectLanguages({ ...config, show: ["languages"] }, shared);
+    metrics.languages = snapshot2.metrics.languages;
+  }
+  if (activity) {
+    const snapshot2 = repositoryCalendar ?? await collectCalendar({ ...config, show: ["activity"] }, shared);
+    metrics.activity = snapshot2.metrics.activity;
+  }
+  const snapshot = createDataSnapshot(config, {
+    scope: config.scope,
+    visibility: "public",
+    cache: "public",
+    anonymousProfileCounts: config.scope === "profile"
+  }, clock(), metrics, period);
+  return snapshot;
+}
+
+// src/action/credentials.ts
+async function verifyProfileCredential(username, token, includePrivate, ownedRepositories2, activity, transport) {
+  if (!/^gh[po]_/.test(token)) throw new ActionError("Automatic profile verification requires a classic PAT or OAuth token with verifiable scopes. Fine-grained and installation tokens are not verified for profile aggregates.");
+  const client = createClient({ username, token, ...transport ? { transport } : {} });
+  let response;
+  try {
+    response = await client.request(`${API_ORIGIN}/user`);
+  } catch {
+    throw new ActionError("GitHub credential authentication failed.");
+  }
+  const login2 = object(response.value).login;
+  if (typeof login2 !== "string" || !/^[a-z\d](?:[a-z\d-]{0,37}[a-z\d])?$/i.test(login2) || response.oauthScopes === null) throw new ActionError("GitHub did not provide verifiable credential identity and OAuth scopes.");
+  const scopes = response.oauthScopes.split(",").map((scope) => scope.trim()).filter(Boolean);
+  if (!includePrivate) {
+    if (scopes.some((scope) => scope !== "public_repo")) throw new ActionError("Public profile activity requires a token with no private access: a classic token with no scopes, or only public_repo.");
+    return;
+  }
+  if (login2.toLowerCase() !== username) throw new ActionError("Private profile collection requires a credential belonging to the requested user.");
+  if (ownedRepositories2 && !scopes.includes("repo")) throw new ActionError("Private profile stars/languages require complete owned-repository access. Use repository scope with a selected-repository token, or a separately authorized classic repo credential.");
+  if (activity && !scopes.includes("read:user") && !scopes.includes("user")) throw new ActionError("Private profile activity requires the read:user scope.");
+}
+
+// src/action/data.ts
+function emptyMetrics() {
+  return { stars: unavailableMetric(["not-requested"]), commits: unavailableMetric(["not-requested"]), prs: unavailableMetric(["not-requested"]), issues: unavailableMetric(["not-requested"]), languages: unavailableMetric(["not-requested"]), activity: unavailableMetric(["not-requested"]) };
+}
+function repository(raw, expectedOwner, expected) {
+  const value = object(raw);
+  if (typeof value.full_name !== "string" || typeof value.private !== "boolean" || !/^[\w.-]+\/[\w.-]{1,100}$/.test(value.full_name) || [".", ".."].includes(value.full_name.split("/")[1] ?? "")) throw new ActionError("Invalid repository identity or visibility.");
+  const name = value.full_name.toLowerCase();
+  if (expected) {
+    if (name !== expected) throw new ActionError("Repository identity did not match the requested scope.");
+  } else {
+    const owner = object(value.owner).login;
+    if (name.split("/")[0] !== expectedOwner || typeof owner !== "string" || owner.toLowerCase() !== expectedOwner) throw new ActionError("Repository ownership did not match the requested user.");
+  }
+  return value;
+}
+async function ownedRepositories(client, username) {
+  const initial = new URL(`${API_ORIGIN}/user/repos?affiliation=owner&visibility=all&sort=full_name&per_page=100&page=1`);
+  let next = initial.href;
+  const names = /* @__PURE__ */ new Set();
+  const values = [];
+  let pageNumber = 1;
+  while (next) {
+    if (pageNumber > 10) throw new ActionError("Owned repository pagination is incomplete.");
+    const link = new URL(next);
+    if (link.origin !== API_ORIGIN || link.username || link.password || link.hash || link.pathname !== initial.pathname || link.searchParams.getAll("page").length !== 1 || link.searchParams.get("page") !== String(pageNumber)) throw new ActionError("Unsafe owned repository pagination.");
+    const url = new URL(initial);
+    url.searchParams.set("page", String(pageNumber));
+    const result = await client.request(url.href);
+    if (!Array.isArray(result.value)) throw new ActionError("Invalid owned repository list.");
+    for (const raw of result.value) {
+      const value = repository(raw, username);
+      const name = String(value.full_name).toLowerCase();
+      if (names.has(name)) throw new ActionError("Duplicate owned repository.");
+      names.add(name);
+      values.push(value);
+    }
+    next = result.next;
+    pageNumber++;
+  }
+  return values;
+}
+async function metadataMetrics(config, client, repositories, metrics, period) {
+  const provenance = { source: "rest", observedAt: period.to };
+  if (config.show.includes("stars")) metrics.stars = measuredMetric(repositories.reduce((sum, value) => countValue(sum + count(value.stargazers_count)), 0), provenance);
+  if (config.show.includes("languages")) {
+    const lists = [];
+    let requests = 0;
+    for (const value of repositories) {
+      if (typeof value.fork !== "boolean") throw new ActionError("Invalid repository fork state.");
+      if (value.fork) continue;
+      if (++requests > 100) throw new ActionError("Language request limit reached.");
+      const result = object((await client.request(`${API_ORIGIN}/repos/${String(value.full_name).toLowerCase()}/languages`)).value);
+      lists.push(Object.entries(result).map(([name, bytes]) => ({ name, bytes: count(bytes) })));
+    }
+    metrics.languages = measuredMetric(aggregateLanguages(lists, config.excludeLanguages), provenance);
+  }
+}
+async function collectActionCard(config, options) {
+  const profileActivity = config.scope === "profile" && config.show.some((key) => ["commits", "prs", "issues", "activity"].includes(key));
+  const owned = config.show.some((key) => key === "stars" || key === "languages");
+  if (!options.includePrivate) {
+    if (profileActivity) {
+      if (!options.token) throw new ActionError("Profile activity requires a verifiable credential.");
+      await verifyProfileCredential(config.username, options.token, false, false, true, options.transport);
+    }
+    return collectCard(config, { ...profileActivity ? { token: options.token, publicOnlyConfirmed: true } : {}, ...options.transport ? { transport: options.transport } : {}, ...options.now ? { now: options.now } : {} });
+  }
+  if (!options.token) throw new ActionError("Private collection requires an explicit credential.");
+  if (config.scope === "profile") await verifyProfileCredential(config.username, options.token, true, owned, profileActivity, options.transport);
+  const clock = options.now ?? (() => /* @__PURE__ */ new Date());
+  const period = createActivityPeriod(clock());
+  const client = createClient({ username: config.username, token: options.token, ...options.transport ? { transport: options.transport } : {} });
+  const metrics = emptyMetrics();
+  const repositories = [];
+  if (config.scope === "profile") {
+    if (profileActivity) {
+      const fields = config.show.includes("activity") ? "contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }" : "";
+      const query = `query PersonalProfile($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { startedAt endedAt totalCommitContributions totalPullRequestContributions totalIssueContributions ${fields} } } }`;
+      const value = profileCollection((await client.request(`${API_ORIGIN}/graphql`, { query, variables: { login: config.username, from: period.from, to: period.to } })).value, period);
+      const provenance = { source: "graphql", observedAt: period.to };
+      if (config.show.includes("commits")) metrics.commits = measuredMetric(count(value.totalCommitContributions), provenance);
+      if (config.show.includes("prs")) metrics.prs = measuredMetric(count(value.totalPullRequestContributions), provenance);
+      if (config.show.includes("issues")) metrics.issues = measuredMetric(count(value.totalIssueContributions), provenance);
+      if (config.show.includes("activity")) metrics.activity = measuredMetric(profileCalendar(value, period), provenance);
+    }
+    if (owned) repositories.push(...await ownedRepositories(client, config.username));
+  } else {
+    const kinds = config.show.includes("activity") ? ["commits", "pullRequests", "issues"] : [
+      ...config.show.includes("commits") ? ["commits"] : [],
+      ...config.show.includes("prs") ? ["pullRequests"] : [],
+      ...config.show.includes("issues") ? ["issues"] : []
+    ];
+    const totals = { commits: 0, prs: 0, issues: 0 };
+    const days = Object.fromEntries(period.dates.map((date) => [date, 0]));
+    for (const name of config.effectiveRepositories) {
+      repositories.push(repository((await client.request(`${API_ORIGIN}/repos/${name}`)).value, config.username, name));
+      if (!kinds.length) continue;
+      const result = await collectRepositoryActivity({ username: config.username, repository: name, includePrivate: true, token: options.token, excludeRepositories: [], window: period, kinds, ...options.transport ? { transport: options.transport } : {} });
+      if (result.status !== "complete" || !result.counts) throw new ActionError("Selected repository activity access or coverage is incomplete.");
+      totals.commits = countValue(totals.commits + result.counts.commits);
+      totals.prs = countValue(totals.prs + result.counts.pullRequests);
+      totals.issues = countValue(totals.issues + result.counts.issues);
+      if (config.show.includes("activity")) {
+        if (!result.calendar) throw new ActionError("Selected repository calendar is incomplete.");
+        for (const day of calendarValue(period, result.calendar).days) days[day.date] = countValue((days[day.date] ?? 0) + day.count);
+      }
+    }
+    const provenance = { source: "rest", observedAt: period.to };
+    if (config.show.includes("commits")) metrics.commits = measuredMetric(totals.commits, provenance);
+    if (config.show.includes("prs")) metrics.prs = measuredMetric(totals.prs, provenance);
+    if (config.show.includes("issues")) metrics.issues = measuredMetric(totals.issues, provenance);
+    if (config.show.includes("activity")) metrics.activity = measuredMetric(calendarValue(period, days), provenance);
+  }
+  if (repositories.some((value) => value.private === true && config.title.toLowerCase().includes(String(value.full_name).toLowerCase()))) throw new ActionError("Custom titles must not contain private repository identities.");
+  await metadataMetrics(config, client, repositories, metrics, period);
+  const policy = collectionAccessPolicy(config, { environment: "personal", includePrivate: true, evidence: {
+    publicOnly: false,
+    publicProfile: profileActivity,
+    privateProfile: profileActivity,
+    privateOwnedRepositories: config.scope === "profile" && owned,
+    verifiedRepositories: config.scope === "repositories" ? config.effectiveRepositories : []
+  } });
+  const snapshot = createDataSnapshot(config, policy, clock(), metrics);
+  snapshot.period = period;
+  return snapshot;
+}
+
+// src/core/render.ts
+var countFormatter = new Intl.NumberFormat("en-US");
+function formatCount(value) {
+  return countFormatter.format(value);
+}
+function escapeSvg(value) {
+  return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character] ?? character);
+}
+var labels = { stars: "Stars", commits: "Commits", prs: "Pull requests", issues: "Issues" };
+function isOverview(value) {
+  return Object.hasOwn(labels, value);
+}
+function shorten(value, max) {
+  const points = [...value];
+  return points.length > max ? `${points.slice(0, max - 1).join("")}\u2026` : value;
+}
+function renderOverview(config, snapshot, options = {}) {
+  if (snapshot.scope !== config.scope || snapshot.username !== config.username || snapshot.activityDefinition !== (config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity")) {
+    throw new Error("Renderer configuration and data scope do not match.");
+  }
+  if (!config.show.every(isOverview)) throw new Error("Only overview metrics are supported by this renderer.");
+  const width = 580;
+  const height = 276;
+  const { bg, text, accent, border } = config.colors;
+  const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
+  const displayed = config.show.filter(isOverview);
+  const allComplete = displayed.every((key) => snapshot.metrics[key].status === "complete");
+  const notes = [options.demo ? "Sample data" : null, snapshot.visibility === "private-authorized" ? "Private data enabled" : null, !allComplete ? "Incomplete data" : null].filter(Boolean).join(" \xB7 ");
+  const description = `${scope}. Last 365 days in UTC; today is partial. ${displayed.map((key) => {
+    const result = snapshot.metrics[key];
+    return `${labels[key]}: ${result.status === "unavailable" ? "unavailable" : `${result.value}${result.status === "partial" ? " (partial sample)" : ""}`}`;
+  }).join(". ")}. ${notes}`;
+  const nodes = [];
+  const line = (x, y, value, size = 12, color = text, weight = 400) => {
+    nodes.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="#${color}">${escapeSvg(value)}</text>`);
+  };
+  nodes.push(`<rect x=".5" y=".5" width="579" height="275" rx="16" fill="#${bg}" stroke="#${border}"/>`);
+  nodes.push(`<path d="M24 28h4v12h-4zm8-6h4v18h-4zm8 10h4v8h-4z" fill="#${accent}"/>`);
+  line(54, 38, shorten(config.title, 26), 20, text, 600);
+  line(24, 62, `@${config.username}`, 13);
+  line(24, 89, scope, 12, accent, 600);
+  line(24, 109, "Last 365 days \xB7 UTC");
+  const column = 536 / displayed.length;
+  displayed.forEach((key, index) => {
+    const result = snapshot.metrics[key];
+    const x = 24 + index * column;
+    const value = result.status === "unavailable" ? "\u2014" : formatCount(result.value);
+    const size = Math.min(29, Math.floor((column - 12) / Math.max([...value].length, 1) / 0.65));
+    line(x, 153, value, Math.max(8, size), text, 600);
+    line(x, 175, labels[key], 12, text, 600);
+    line(x, 192, result.status === "partial" ? "Partial sample" : result.status === "unavailable" ? "Unavailable" : key === "stars" ? "Current" : key === "commits" && config.scope === "repositories" ? "Default branch" : "Last 365 days", 10);
+  });
+  nodes.push(`<path d="M24 204H556" stroke="#${border}"/>`);
+  const observed = displayed.flatMap((key) => {
+    const source = snapshot.metrics[key].provenance;
+    return source ? [source.observedAt] : [];
+  }).sort();
+  const updated = observed[0];
+  line(24, 223, updated ? `Oldest data: ${updated.slice(0, 10)} \xB7 ${updated.slice(11, 16)} UTC` : "No data available", 10);
+  line(24, 242, "Today is partial", 10);
+  line(24, 260, notes || "Gitography", 10, accent, 600);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(config.title)}</title><desc id="description">${escapeSvg(description)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+}
+
+// src/core/render-languages.ts
+var colors = { TypeScript: "3178c6", JavaScript: "f1e05a", Python: "3572a5", Lua: "7070ee", HTML: "e34c26", CSS: "886bd4", Rust: "dea584", Go: "00add8", Other: "8b949e" };
+function renderLanguages(config, snapshot, options = {}) {
+  if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "languages") throw new Error("Language renderer configuration mismatch.");
+  const metric = snapshot.metrics.languages;
+  const shares = metric.status === "complete" ? languageShares(metric.value) : [];
+  const height = shares.length ? 218 + shares.length * 39 : 260;
+  const { bg, text, accent, border } = config.colors;
+  const nodes = [];
+  const label = (x, y, value, size = 12, color = text, weight = 400) => {
+    nodes.push(`<text x="${x}" y="${y}" fill="#${color}" font-size="${size}" font-weight="${weight}">${escapeSvg(value)}</text>`);
+  };
+  const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
+  const title = config.title === "GitHub profile" || config.title === "Selected repositories" ? "Repository languages" : config.title;
+  nodes.push(`<rect x=".5" y=".5" width="579" height="${height - 1}" rx="16" fill="#${bg}" stroke="#${border}"/>`);
+  label(24, 37, [...title].length > 26 ? `${[...title].slice(0, 25).join("")}\u2026` : title, 20, text, 600);
+  label(24, 62, `@${config.username}`, 13);
+  label(24, 89, scope, 12, accent, 600);
+  label(24, 110, "Current language bytes \xB7 Forks excluded");
+  shares.forEach((item, index) => {
+    const y = 139 + index * 39;
+    label(24, y, [...item.name].length > 30 ? `${[...item.name].slice(0, 29).join("")}\u2026` : item.name, 12, text, 600);
+    label(500, y, `${item.percentage.toFixed(1)}%`, 12);
+    nodes.push(`<rect x="24" y="${y + 9}" width="532" height="7" rx="3" fill="#${border}"/>`);
+    if (item.percentage > 0) nodes.push(`<rect x="24" y="${y + 9}" width="${(532 * item.percentage / 100).toFixed(2)}" height="7" rx="3" fill="#${colors[item.name] ?? accent}"/>`);
+  });
+  if (!shares.length) label(24, 145, metric.status === "complete" ? "No language bytes after filters" : "Language percentages unavailable");
+  const footer = height - 60;
+  nodes.push(`<path d="M24 ${footer - 16}H556" stroke="#${border}"/>`);
+  label(24, footer, metric.provenance ? `Observed ${metric.provenance.observedAt.slice(0, 10)} \xB7 ${metric.provenance.observedAt.slice(11, 16)} UTC` : "No complete data available", 10);
+  label(24, footer + 18, "Bytes describe repositories, not time or personal authorship.", 10);
+  const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
+  label(24, footer + 37, [options.demo ? "Sample data" : "Gitography", privateNote, metric.status !== "complete" ? "Incomplete data" : null].filter(Boolean).join(" \xB7 "), 10, accent, 600);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. Current repository language bytes. Forks excluded. ${privateNote} ${shares.map((item) => `${item.name}: ${item.percentage.toFixed(1)}%`).join(". ")} ${metric.status === "complete" ? "" : "Percentages unavailable because collection is incomplete."}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+}
+
+// src/core/render-calendar.ts
+function renderCalendar(config, snapshot, options = {}) {
+  if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "activity" || snapshot.activityDefinition !== (config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity")) throw new Error("Calendar configuration mismatch.");
+  const metric = snapshot.metrics.activity;
+  const complete = metric.status === "complete";
+  const calendar = complete ? calendarValue(snapshot.period, Object.fromEntries(metric.value.days.map((day) => [day.date, day.count]))) : null;
+  if (calendar && metric.status === "complete" && calendar.total !== metric.value.total) throw new Error("Calendar total mismatch.");
+  const { bg, text, accent, border } = config.colors;
+  const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
+  const unit = config.scope === "profile" ? "contributions" : "repository events";
+  const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? "Activity calendar" : config.title;
+  const nodes = [];
+  const label = (x, y, value, size = 12, color = text, weight = 400) => {
+    nodes.push(`<text x="${x}" y="${y}" fill="#${color}" font-size="${size}" font-weight="${weight}">${escapeSvg(value)}</text>`);
+  };
+  nodes.push(`<rect x=".5" y=".5" width="579" height="349" rx="16" fill="#${bg}" stroke="#${border}"/>`);
+  label(24, 37, [...title].length > 26 ? `${[...title].slice(0, 25).join("")}\u2026` : title, 20, text, 600);
+  label(24, 62, `@${config.username}`, 13);
+  label(24, 89, scope, 12, accent, 600);
+  label(24, 110, `${snapshot.period.dates[0]} \u2013 ${snapshot.period.dates.at(-1)} \xB7 UTC`);
+  if (calendar) {
+    const max = Math.max(...calendar.days.map((day) => day.count), 1);
+    const offset = (/* @__PURE__ */ new Date(`${calendar.days[0]?.date}T00:00:00Z`)).getUTCDay();
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    calendar.days.forEach((day, index) => {
+      const slot = index + offset;
+      const x = 24 + Math.floor(slot / 7) * 10;
+      const y = 150 + slot % 7 * 12;
+      if (day.date.slice(8) === "01") label(x, 139, months[Number(day.date.slice(5, 7)) - 1] ?? "", 10);
+      const opacity = day.count === 0 ? 0.5 : Math.ceil(day.count / max * 4) / 4;
+      const today = index === calendar.days.length - 1;
+      nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
+    });
+    label(24, 254, `${formatCount(calendar.total)} ${unit} \xB7 365 dates`, 12, text, 600);
+    label(360, 254, "Less", 10);
+    for (let i = 0; i < 5; i++) nodes.push(`<rect x="${389 + i * 12}" y="245" width="8" height="9" rx="2" fill="#${i ? accent : border}" fill-opacity="${i ? i / 4 : 0.5}"/>`);
+    label(454, 254, "More", 10);
+  } else label(24, 187, "Calendar unavailable \xB7 incomplete collection");
+  nodes.push(`<path d="M24 270H556" stroke="#${border}"/>`);
+  label(24, 289, "Today is partial \xB7 outlined cell", 10);
+  label(24, 307, config.scope === "profile" ? snapshot.visibility === "private-authorized" ? "Authorized profile calendar; repository events are not added." : "Includes anonymous counts already shared on the profile." : "Default-branch commits + PRs and issues opened.", 10);
+  const observed = metric.provenance?.observedAt;
+  const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
+  label(24, 331, `${privateNote || (options.demo ? "Sample data" : "Gitography")}${observed ? ` \xB7 Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : " \xB7 No complete data"}`, 10, accent, 600);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+}
+
+// src/core/render-card.ts
+function cardSections(config) {
+  const sections = [];
+  for (const item of config.show) {
+    const previous = sections.at(-1);
+    if (item !== "languages" && item !== "activity" && previous && previous.every((key) => key !== "languages" && key !== "activity")) previous.push(item);
+    else sections.push([item]);
+  }
+  return sections;
+}
+function renderCard(config, snapshot, options = {}) {
+  const panels = cardSections(config).map((show) => {
+    const sectionConfig = { ...config, show };
+    return show[0] === "languages" ? renderLanguages(sectionConfig, snapshot, options) : show[0] === "activity" ? renderCalendar(sectionConfig, snapshot, options) : renderOverview(sectionConfig, snapshot, options);
+  });
+  if (panels.length === 1) return panels[0] ?? "";
+  let height = 0;
+  const nodes = panels.map((svg, index) => {
+    const panelHeight = Number(svg.match(/height="(\d+)"/)?.[1]);
+    if (!Number.isSafeInteger(panelHeight) || panelHeight < 1) throw new Error("Invalid section dimensions.");
+    const y = height;
+    height += panelHeight + (index < panels.length - 1 ? 12 : 0);
+    return svg.replace("<svg ", `<svg x="0" y="${y}" `).replace('aria-labelledby="title description"', `aria-labelledby="section-${index}-title section-${index}-description"`).replace('id="title"', `id="section-${index}-title"`).replace('id="description"', `id="section-${index}-description"`);
+  });
+  const description = `${config.scope === "profile" ? "GitHub profile" : "Selected repositories"}. Sections in order: ${config.show.join(", ")}. ${options.demo ? "Fictional sample data." : ""}`;
+  const summaries = panels.map((svg) => svg.match(/<desc id="description">([\s\S]*?)<\/desc>/)?.[1] ?? "").join(" ");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(config.title)}</title><desc id="description">${escapeSvg(description)} ${summaries}</desc>${nodes.join("")}</svg>`;
+}
+
+// src/action/run.ts
+async function runAction(environment, options = {}) {
+  if (environment.GITHUB_ACTIONS !== "true") throw new ActionError("Gitography Action requires a GitHub Actions runner.");
+  const secret = environment.INPUT_TOKEN?.trim() ?? "";
+  const command = options.command ?? ((value) => {
+    process.stdout.write(value);
+  });
+  if (secret) command(`::add-mask::${escapeCommandData(secret)}
+`);
+  const inputs = readActionInputs(environment);
+  const output = await resolveWorkspaceOutput(environment.GITHUB_WORKSPACE, inputs.output);
+  if (secret && output.outputPath.includes(secret)) throw new ActionError("Output paths must not contain credentials.");
+  const channel = environment.GITHUB_OUTPUT;
+  if (!channel || !(0, import_node_path3.isAbsolute)(channel)) throw new ActionError("GITHUB_OUTPUT must identify a separate existing runner command file.");
+  let handle;
+  try {
+    const canonicalChannel = (0, import_node_path3.join)(await (0, import_promises2.realpath)((0, import_node_path3.dirname)(channel)), (0, import_node_path3.basename)(channel));
+    if ((0, import_node_path3.relative)(canonicalChannel, output.target) === "") throw new ActionError("GITHUB_OUTPUT must identify a separate existing runner command file.");
+    if (!(await (0, import_promises2.lstat)(channel)).isFile()) throw new Error();
+    handle = await (0, import_promises2.open)(channel, import_node_fs.constants.O_WRONLY | import_node_fs.constants.O_APPEND | (import_node_fs.constants.O_NOFOLLOW ?? 0));
+    const metadata = await handle.stat();
+    if (!metadata.isFile() || metadata.nlink > 1) throw new Error();
+  } catch (error) {
+    await handle?.close().catch(() => {
+    });
+    if (error instanceof ActionError) throw error;
+    throw new ActionError("The runner output command file is unavailable.");
+  }
+  try {
+    let snapshot;
+    try {
+      snapshot = await collectActionCard(inputs.config, {
+        includePrivate: inputs.includePrivate,
+        token: secret,
+        ...options.transport ? { transport: options.transport } : {},
+        ...options.now ? { now: options.now } : {}
+      });
+    } catch (error) {
+      if (error instanceof ActionError) throw error;
+      throw new ActionError("GitHub data collection failed. Previous output was preserved.");
+    }
+    const svg = renderCard(inputs.config, snapshot);
+    if (secret && (svg.includes(secret) || svg.includes(escapeSvg(secret)))) throw new ActionError("Generated SVG must not contain credentials.");
+    await checkWorkspaceOutput(output);
+    let previous;
+    try {
+      previous = await (0, import_promises2.readFile)(output.target);
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw new ActionError("Could not read previous output.");
+    }
+    const changed = previous?.equals(Buffer.from(svg, "utf8")) !== true;
+    if (changed) await writeSvgAtomically(output.target, svg, void 0, () => checkWorkspaceOutput(output));
+    else await checkWorkspaceOutput(output);
+    await handle.writeFile(`output_path=${output.outputPath}
+changed=${changed}
+`, "utf8");
+    return { outputPath: output.outputPath, changed };
+  } finally {
+    await handle.close();
+  }
+}
+
+// src/action/index.ts
+void runAction(process.env).catch((error) => {
+  const message = actionErrorMessage(error);
+  if (process.env.GITHUB_ACTIONS === "true") process.stdout.write(`::error::${escapeCommandData(message)}
+`);
+  else process.stderr.write(`${message}
+`);
+  process.exitCode = 1;
+});

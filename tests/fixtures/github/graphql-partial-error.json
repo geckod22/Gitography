@@ -1,0 +1,25 @@
+{
+  "description": "Synthetic GitHub responses; no live account data or credentials.",
+  "responses": [
+    {
+      "request": {
+        "method": "POST",
+        "path": "/graphql",
+        "query": {}
+      },
+      "status": 200,
+      "headers": {},
+      "body": {
+        "data": {
+          "user": null
+        },
+        "errors": [
+          {
+            "type": "FORBIDDEN",
+            "message": "Synthetic restricted field error"
+          }
+        ]
+      }
+    }
+  ]
+}

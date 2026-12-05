@@ -1,0 +1,159 @@
+name: Action validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      username:
+        description: GitHub login whose activity is measured
+        type: string
+        required: true
+        default: geckod22
+      public_repository:
+        description: Public owner/repository used for the baseline
+        type: string
+        required: true
+        default: geckod22/ElevenReaperLab
+      run_private_tests:
+        description: Read this private repository and, if enabled, private profile aggregates
+        type: boolean
+        default: false
+      run_profile_tests:
+        description: Also test profile aggregates using the configured profile Secrets
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitography-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Check requested test prerequisites
+        env:
+          RUN_PROFILES: ${{ inputs.run_profile_tests }}
+          RUN_PRIVATE: ${{ inputs.run_private_tests }}
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+          PUBLIC_PROFILE_TOKEN: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+          PRIVATE_PROFILE_TOKEN: ${{ secrets.GITOGRAPHY_PROFILE_TOKEN }}
+        run: node scripts/verify-action-workflow.mjs preflight
+      - name: Generate public repository card from the committed bundle
+        id: public
+        uses: ./
+        with:
+          username: ${{ inputs.username }}
+          scope: repositories
+          repositories: ${{ inputs.public_repository }}
+          token: ''
+          show: stars,commits,prs,issues,languages,activity
+          output: artifacts/validation/public.svg
+      - name: Record the valid baseline
+        run: node scripts/verify-action-workflow.mjs snapshot
+      - name: Reject a path outside the workspace
+        id: outside
+        continue-on-error: true
+        uses: ./
+        with:
+          username: ${{ inputs.username }}
+          scope: repositories
+          repositories: ${{ inputs.public_repository }}
+          token: ''
+          show: stars
+          output: ../gitography-escape-${{ github.run_id }}.svg
+      - name: Reject an invalid repository selection for profile scope
+        id: selection
+        continue-on-error: true
+        uses: ./
+        with:
+          username: ${{ inputs.username }}
+          scope: profile
+          repositories: ${{ inputs.public_repository }}
+          token: ''
+          show: stars
+          output: artifacts/validation/public.svg
+      - name: Reject a credential without access and preserve the baseline
+        id: denied
+        continue-on-error: true
+        uses: ./
+        with:
+          username: ${{ inputs.username }}
+          scope: repositories
+          repositories: ${{ github.repository }}
+          token: invalid-gitography-validation-credential
+          include_private: 'true'
+          show: commits
+          output: artifacts/validation/public.svg
+      - name: Generate private selected-repository aggregates with the automatic job token
+        if: inputs.run_private_tests
+        id: private_repository
+        uses: ./
+        with:
+          username: ${{ inputs.username }}
+          scope: repositories
+          repositories: ${{ github.repository }}
+          include_private: 'true'
+          show: stars,commits,prs,issues,languages,activity
+          output: artifacts/validation/private-repository.svg
+      - name: Generate public profile aggregates with verified public-only scopes
+        if: inputs.run_profile_tests
+        id: public_profile
+        uses: ./
+        with:
+          username: ${{ inputs.username }}
+          token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+          show: stars,commits,prs,issues,languages,activity
+          output: artifacts/validation/public-profile.svg
+      - name: Generate authorized private profile aggregates
+        if: inputs.run_profile_tests && inputs.run_private_tests
+        id: private_profile
+        uses: ./
+        with:
+          username: ${{ inputs.username }}
+          token: ${{ secrets.GITOGRAPHY_PROFILE_TOKEN }}
+          include_private: 'true'
+          show: commits,prs,issues,activity
+          output: artifacts/validation/private-profile.svg
+      - name: Verify outputs, expected failures, and baseline preservation
+        env:
+          RUN_PROFILES: ${{ inputs.run_profile_tests }}
+          RUN_PRIVATE: ${{ inputs.run_private_tests }}
+          PUBLIC_PATH: ${{ steps.public.outputs.output_path }}
+          PUBLIC_CHANGED: ${{ steps.public.outputs.changed }}
+          OUTSIDE_OUTCOME: ${{ steps.outside.outcome }}
+          OUTSIDE_PATH: ${{ steps.outside.outputs.output_path }}
+          OUTSIDE_CHANGED: ${{ steps.outside.outputs.changed }}
+          SELECTION_OUTCOME: ${{ steps.selection.outcome }}
+          SELECTION_PATH: ${{ steps.selection.outputs.output_path }}
+          SELECTION_CHANGED: ${{ steps.selection.outputs.changed }}
+          DENIED_OUTCOME: ${{ steps.denied.outcome }}
+          DENIED_PATH: ${{ steps.denied.outputs.output_path }}
+          DENIED_CHANGED: ${{ steps.denied.outputs.changed }}
+          PRIVATE_REPOSITORY_PATH: ${{ steps.private_repository.outputs.output_path }}
+          PRIVATE_REPOSITORY_CHANGED: ${{ steps.private_repository.outputs.changed }}
+          PUBLIC_PROFILE_PATH: ${{ steps.public_profile.outputs.output_path }}
+          PUBLIC_PROFILE_CHANGED: ${{ steps.public_profile.outputs.changed }}
+          PRIVATE_PROFILE_PATH: ${{ steps.private_profile.outputs.output_path }}
+          PRIVATE_PROFILE_CHANGED: ${{ steps.private_profile.outputs.changed }}
+        run: node scripts/verify-action-workflow.mjs verify
+      - name: Upload only generated SVGs
+        uses: actions/upload-artifact@v7
+        with:
+          name: gitography-action-validation-${{ github.run_attempt }}
+          path: artifacts/validation/*.svg
+          if-no-files-found: error
+          retention-days: 1

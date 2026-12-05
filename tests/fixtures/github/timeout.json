@@ -1,0 +1,15 @@
+{
+  "description": "Synthetic GitHub responses; no live account data or credentials.",
+  "responses": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/users/example/repos",
+        "query": {
+          "page": "1"
+        }
+      },
+      "failure": "timeout"
+    }
+  ]
+}

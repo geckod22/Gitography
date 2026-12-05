@@ -1,0 +1,54 @@
+# Card examples
+
+These examples use **fictional sample data**. They illustrate the available cards, compositions, and themes; they are not live statistics.
+
+## Dark theme
+
+![Sample Gitography profile overview in the dark theme](profile-dark.svg)
+
+## Light theme
+
+![Sample Gitography profile overview in the light theme](profile-light.svg)
+
+## Follow the reader's theme
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="profile-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="profile-light.svg">
+  <img alt="Sample Gitography overview matching the reader's theme" src="profile-light.svg" width="580">
+</picture>
+
+## Repository languages
+
+These cards show fictional repository byte distributions, not personal authorship or time spent. Forks are excluded.
+
+![Sample languages card in the dark theme](languages-dark.svg)
+
+![Sample languages card in the light theme](languages-light.svg)
+
+## Activity calendar
+
+These fictional calendars use exactly 365 UTC dates and mark today as partial. Real profile contribution calendars and selected-repository activity have different definitions.
+
+![Sample profile calendar in the dark theme](calendar-dark.svg)
+
+![Sample profile calendar in the light theme](calendar-light.svg)
+
+## Combined sections
+
+Overview, languages, and calendar can also be generated as a single SVG. This fictional example follows the reader's theme:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="composed-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="composed-light.svg">
+  <img alt="Sample Gitography overview, languages, and activity calendar" src="composed-light.svg" width="580">
+</picture>
+
+See the [card guide](../docs/usage/CARDS.md) for ordering, appearance, and embedding.
+
+## Narrow overview embedding
+
+The same card below is scaled to 320 pixels to check legibility at reduced size. The SVG scales as a fixed layout.
+
+<img src="profile-dark.svg" alt="Sample dark overview scaled to 320 pixels" width="320">
+

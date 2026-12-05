@@ -1,0 +1,113 @@
+{
+  "description": "Synthetic GitHub responses; no live account data or credentials.",
+  "responses": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/example/private",
+        "query": {}
+      },
+      "status": 200,
+      "headers": {},
+      "body": {
+        "full_name": "example/private",
+        "private": true,
+        "default_branch": "main"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/example/private/commits",
+        "query": {
+          "page": "1"
+        }
+      },
+      "status": 200,
+      "headers": {},
+      "body": [
+        {
+          "sha": "synthetic-a",
+          "author": {
+            "login": "example"
+          },
+          "commit": {
+            "committer": {
+              "date": "2026-11-26T23:59:00Z"
+            }
+          }
+        },
+        {
+          "sha": "synthetic-b",
+          "author": {
+            "login": "example"
+          },
+          "commit": {
+            "committer": {
+              "date": "2026-11-27T01:00:00Z"
+            }
+          }
+        },
+        {
+          "sha": "synthetic-c",
+          "author": {
+            "login": "other"
+          },
+          "commit": {
+            "committer": {
+              "date": "2026-11-27T02:00:00Z"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/example/private/pulls",
+        "query": {
+          "page": "1"
+        }
+      },
+      "status": 200,
+      "headers": {},
+      "body": [
+        {
+          "number": 1,
+          "user": {
+            "login": "example"
+          },
+          "created_at": "2026-11-27T03:00:00Z"
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/example/private/issues",
+        "query": {
+          "page": "1"
+        }
+      },
+      "status": 200,
+      "headers": {},
+      "body": [
+        {
+          "number": 1,
+          "user": {
+            "login": "example"
+          },
+          "created_at": "2026-11-27T03:00:00Z",
+          "pull_request": {}
+        },
+        {
+          "number": 2,
+          "user": {
+            "login": "example"
+          },
+          "created_at": "2026-11-26T12:00:00Z"
+        }
+      ]
+    }
+  ]
+}

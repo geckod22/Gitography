@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import test from 'node:test';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const cli = fileURLToPath(new URL('../dist/node/cli.js', import.meta.url));
+const action = fileURLToPath(new URL('../action/index.cjs', import.meta.url));
+
+test('the bundled CLI starts and reports the project status', () => {
+  const output = execFileSync(process.execPath, [cli, '--help'], { encoding: 'utf8' });
+  assert.match(output, /Gitography/);
+  assert.match(output, /local SVG generator/);
+});
+
+test('the CLI rejects unimplemented options', () => {
+  const result = spawnSync(process.execPath, [cli, '--unknown-option'], { encoding: 'utf8' });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /Unknown option/);
+});
+
+test('the Action bundle rejects execution without runner context', () => {
+  const result = spawnSync(process.execPath, [action], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'false' } });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /requires a GitHub Actions runner/);
+});
+
+
+test('the bundled CLI writes a sample SVG and preserves previous output on invalid generation', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-overview-'));
+  try {
+    const output = join(directory, 'card.svg');
+    execFileSync(process.execPath, [cli, '--demo', '--username=example', '--theme=github-light', `--output=${output}`]);
+    assert.match(readFileSync(output, 'utf8'), /Sample data/);
+    writeFileSync(output, 'previous valid output');
+    const failed = spawnSync(process.execPath, [cli, '--demo', '--username=example', '--show=stars,unknown', `--output=${output}`]);
+    assert.equal(failed.status, 2);
+    assert.equal(readFileSync(output, 'utf8'), 'previous valid output');
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the bundled CLI writes a complete composition and preserves it after a collection failure', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-composition-'));
+  try {
+    const output = join(directory, 'card.svg');
+    execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=stars,languages,activity', `--output=${output}`]);
+    const valid = readFileSync(output, 'utf8');
+    assert.match(valid, /Repository languages/);
+    assert.match(valid, /Activity calendar/);
+    const failed = spawnSync(process.execPath, [cli, '--username=example', '--show=stars,languages,activity', `--output=${output}`], {
+      encoding: 'utf8', env: { ...process.env, GITOGRAPHY_TOKEN: '' },
+    });
+    assert.equal(failed.status, 2);
+    assert.match(failed.stderr, /confirmation/);
+    assert.equal(readFileSync(output, 'utf8'), valid);
+    const mock = join(directory, 'mock-github.mjs');
+    writeFileSync(mock, `globalThis.fetch = async url => {
+      const path = new URL(url).pathname;
+      if (path.endsWith('/languages')) return new Response('{}', {status: 429});
+      if (['commits', 'pulls', 'issues'].some(route => path.endsWith('/' + route))) return new Response('[]');
+      return new Response(JSON.stringify({full_name: 'example/app', private: false, fork: false, default_branch: 'main', stargazers_count: 1}));
+    };`);
+    const interrupted = spawnSync(process.execPath, ['--import', pathToFileURL(mock).href, cli,
+      '--username=example', '--scope=repositories', '--repositories=example/app',
+      '--show=stars,languages,activity', `--output=${output}`,
+    ], { encoding: 'utf8' });
+    assert.equal(interrupted.status, 2);
+    assert.match(interrupted.stderr, /HTTP 429/);
+    assert.equal(readFileSync(output, 'utf8'), valid);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the CLI rejects invalid output before calling GitHub or creating temporary files', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-preflight-'));
+  try {
+    const marker = join(directory, 'network-called');
+    const mock = join(directory, 'mock-network.mjs');
+    writeFileSync(mock, `import {writeFileSync} from 'node:fs'; globalThis.fetch = async () => {writeFileSync(${JSON.stringify(marker)}, 'called'); throw new Error('Unexpected request.');};`);
+    for (const output of [directory, '   ']) {
+      const result = spawnSync(process.execPath, ['--import', pathToFileURL(mock).href, cli,
+        '--username=example', '--scope=repositories', '--repositories=example/app', `--output=${output}`,
+      ], { encoding: 'utf8' });
+      assert.equal(result.status, 2);
+      assert.match(result.stderr, /output/);
+    }
+    assert.equal(existsSync(marker), false);
+    assert.deepEqual(readdirSync(directory), ['mock-network.mjs']);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the bundled Action uses runner inputs and outputs and preserves its SVG after API failure', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-action-bundle-'));
+  try {
+    const channel = join(directory, 'runner-output');
+    const mock = join(directory, 'mock-github.mjs');
+    writeFileSync(channel, '');
+    writeFileSync(mock, `globalThis.fetch = async (url, init) => {
+      if (process.env.GITOGRAPHY_TEST_FAILURE === 'true') throw new Error('synthetic transport-secret');
+      const path = new URL(url).pathname;
+      if (path === '/user' || path === '/graphql') {
+        if (init.headers.get('authorization') !== 'Bearer ghp_fixture') throw new Error('Missing test credential.');
+        if (path === '/user') return new Response('{"login":"example"}', {headers:{'x-oauth-scopes':'read:user'}});
+        const {variables} = JSON.parse(init.body);
+        return new Response(JSON.stringify({data:{user:{contributionsCollection:{startedAt:variables.from,endedAt:variables.to,totalCommitContributions:7,totalPullRequestContributions:0,totalIssueContributions:0}}}}));
+      }
+      if (init.headers.has('authorization')) throw new Error('Unexpected credentials.');
+      if (path.endsWith('/languages')) return new Response('{"TypeScript":10}');
+      if (['commits','pulls','issues'].some(route => path.endsWith('/'+route))) return new Response('[]');
+      return new Response(JSON.stringify({full_name:'example/app', private:false, fork:false, default_branch:'main', stargazers_count:1}));
+    };`);
+    const env = { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_WORKSPACE: directory, GITHUB_OUTPUT: channel,
+      INPUT_USERNAME: 'example', INPUT_SCOPE: 'repositories', INPUT_REPOSITORIES: 'example/app', INPUT_SHOW: 'stars,languages,activity',
+      INPUT_OUTPUT: 'assets/card.svg', INPUT_TOKEN: '', INPUT_INCLUDE_PRIVATE: 'false', GITOGRAPHY_TEST_FAILURE: 'false',
+    };
+    const args = ['--import', pathToFileURL(mock).href, action];
+    const result = spawnSync(process.execPath, args, { encoding: 'utf8', env });
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    const valid = readFileSync(join(directory, 'assets/card.svg'), 'utf8');
+    assert.match(valid, /Repository languages/);
+    assert.match(readFileSync(channel, 'utf8'), /output_path=assets\/card.svg\nchanged=true/);
+    writeFileSync(channel, '');
+    const failed = spawnSync(process.execPath, args, { encoding: 'utf8', env: { ...env, GITOGRAPHY_TEST_FAILURE: 'true' } });
+    assert.equal(failed.status, 1);
+    assert.match(failed.stdout, /::error::GitHub data collection failed/);
+    assert.ok(!failed.stdout.includes('transport-secret') && !failed.stderr.includes('transport-secret'));
+    assert.equal(readFileSync(channel, 'utf8'), '');
+    assert.equal(readFileSync(join(directory, 'assets/card.svg'), 'utf8'), valid);
+    const privateResult = spawnSync(process.execPath, args, { encoding: 'utf8', env: { ...env,
+      INPUT_SCOPE: 'profile', INPUT_REPOSITORIES: '', INPUT_SHOW: 'commits', INPUT_TOKEN: 'ghp_fixture',
+      INPUT_INCLUDE_PRIVATE: 'true', INPUT_OUTPUT: 'assets/private.svg',
+    } });
+    assert.equal(privateResult.status, 0, privateResult.stderr + privateResult.stdout);
+    const privateSvg = readFileSync(join(directory, 'assets/private.svg'), 'utf8');
+    assert.match(privateSvg, /Private data enabled/);
+    assert.ok(!privateSvg.includes('ghp_fixture'));
+    assert.match(readFileSync(channel, 'utf8'), /output_path=assets\/private.svg\nchanged=true/);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});

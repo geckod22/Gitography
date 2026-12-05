@@ -1,0 +1,70 @@
+# Packaged Node 24 adapter. See docs/ACTION_WORKFLOWS.md for real workflow validation.
+name: Gitography
+description: Generate SVG cards from GitHub profile contributions or selected repository activity.
+
+inputs:
+  username:
+    description: GitHub account login whose activity is measured, without an @ prefix or URL.
+    required: true
+  scope:
+    description: Metric scope, either profile or repositories. Repository filters never change scope automatically.
+    required: false
+    default: profile
+  repositories:
+    description: Comma-separated owner/name selection, required only for repository scope, up to 20 distinct entries.
+    required: false
+  exclude_repos:
+    description: Remove selected owner/name repositories from every metric. Repository scope only; cannot remove the entire selection.
+    required: false
+  exclude_languages:
+    description: Comma-separated supported language names to remove before calculating byte shares.
+    required: false
+  period:
+    description: Activity period. Only last-year is supported, covering 365 UTC dates including partial today.
+    required: false
+    default: last-year
+  theme:
+    description: Base palette, either github-dark or github-light.
+    required: false
+    default: github-dark
+  bg:
+    description: Background override as six hexadecimal digits without a hash prefix. Blank uses the theme.
+    required: false
+  text:
+    description: Text color override as six hexadecimal digits without a hash prefix. Blank uses the theme.
+    required: false
+  accent:
+    description: Accent override as six hexadecimal digits without a hash prefix. Blank uses the theme.
+    required: false
+  border:
+    description: Border override as six hexadecimal digits without a hash prefix. Blank uses the theme.
+    required: false
+  show:
+    description: Ordered comma-separated metrics or sections, chosen from stars, commits, prs, issues, languages, activity.
+    required: false
+    default: stars,commits,prs,issues
+  title:
+    description: Plain-text heading of up to 80 Unicode code points. Blank uses the scope-specific heading.
+    required: false
+  token:
+    description: GitHub API credential. Token presence never enables private data, and access must be verified for the requested scope.
+    required: false
+    default: ${{ github.token }}
+  include_private:
+    description: Explicitly opt in to authorized private aggregates. Accepts only true or false and requires adequate verified permissions.
+    required: false
+    default: 'false'
+  output:
+    description: SVG file path relative to the checked-out workspace. Must remain inside the workspace.
+    required: false
+    default: assets/gitography.svg
+
+outputs:
+  output_path:
+    description: Generated SVG path relative to the workspace, using forward slashes. Set only after successful generation.
+  changed:
+    description: String true if output bytes differ from the previous file, otherwise false. Set only after successful generation.
+
+runs:
+  using: node24
+  main: action/index.cjs

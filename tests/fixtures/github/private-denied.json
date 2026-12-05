@@ -1,0 +1,33 @@
+{
+  "description": "Synthetic GitHub responses; no live account data or credentials.",
+  "responses": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/example/private",
+        "query": {}
+      },
+      "status": 200,
+      "headers": {},
+      "body": {
+        "full_name": "example/private",
+        "private": true,
+        "default_branch": "main"
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/example/private/commits",
+        "query": {
+          "page": "1"
+        }
+      },
+      "status": 403,
+      "headers": {},
+      "body": {
+        "message": "Resource not accessible"
+      }
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# Keep the distributed bundle byte-identical across Windows and Linux checkouts.
+/action/index.cjs text eol=lf

@@ -1,0 +1,48 @@
+# Repository-local maintainer template: copy to .github/workflows/update-cards.yml.
+# For a different caller repository, replace uses: ./ with an accessible reviewed Action SHA.
+name: Update Gitography cards
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitography-cards-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    if: github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+      - name: Generate the profile card
+        id: card
+        uses: ./
+        with:
+          username: geckod22
+          token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+          show: stars,commits,prs,issues,languages,activity
+          output: assets/profile.svg
+      - name: Commit and push only the generated SVG
+        if: steps.card.outputs.changed == 'true'
+        shell: bash
+        env:
+          CARD_PATH: ${{ steps.card.outputs.output_path }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$CARD_PATH"
+          if git diff --cached --quiet -- "$CARD_PATH"; then
+            exit 0
+          fi
+          git commit -m 'chore: update Gitography card' -- "$CARD_PATH"
+          git push origin "HEAD:$TARGET_BRANCH"

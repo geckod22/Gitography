@@ -1,0 +1,67 @@
+{
+  "description": "Synthetic GitHub responses; no live account data or credentials.",
+  "responses": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/users/example/repos",
+        "query": {
+          "page": "1"
+        }
+      },
+      "status": 200,
+      "headers": {
+        "link": "<https://api.github.com/user/123/repos?page=2>; rel=\"next\"",
+        "x-ratelimit-resource": "core",
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "59"
+      },
+      "body": [
+        {
+          "full_name": "example/app",
+          "owner": {
+            "login": "example"
+          },
+          "private": false,
+          "fork": false,
+          "stargazers_count": 4
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/users/example/repos",
+        "query": {
+          "page": "2"
+        }
+      },
+      "status": 200,
+      "headers": {},
+      "body": [
+        {
+          "full_name": "example/fork",
+          "owner": {
+            "login": "example"
+          },
+          "private": false,
+          "fork": true,
+          "stargazers_count": 2
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "GET",
+        "path": "/repos/example/app/languages",
+        "query": {}
+      },
+      "status": 200,
+      "headers": {},
+      "body": {
+        "TypeScript": 300,
+        "C++": 100
+      }
+    }
+  ]
+}

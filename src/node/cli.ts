@@ -1,0 +1,31 @@
+import { parseArgs } from 'node:util';
+import type { ParseArgsConfig } from 'node:util';
+import { CONFIG_SCHEMA, normalizeConfiguration } from '../core/config.ts';
+import { renderCard } from '../core/render-card.ts';
+import { collectCard } from './card-data.ts';
+import { checkOutputTarget, resolveOutputPath, writeSvgAtomically } from './output.ts';
+
+try {
+  const options: NonNullable<ParseArgsConfig['options']> = Object.fromEntries(Object.keys(CONFIG_SCHEMA).map(key => [key, { type: 'string' }]));
+  options.demo = { type: 'boolean', default: false };
+  options.help = { type: 'boolean', default: false };
+  options.output = { type: 'string', default: 'assets/gitography.svg' };
+  options['public-token-only'] = { type: 'boolean', default: false };
+  const { values } = parseArgs({ options });
+  if (values.help || process.argv.length === 2) {
+    process.stdout.write('Gitography — local SVG generator\n\nDemo: npm run cli -- --demo --username=example\nLive public data: --username=example --scope=repositories --repositories=example/app\nCommon options: --theme, --title, --show, --bg, --text, --accent, --border, --exclude_repos\nOutput: --output=assets/gitography.svg\nLive profile: load GITOGRAPHY_TOKEN and pass --public-token-only to confirm a credential without private access. Language card: --show=languages (public data, no token). Calendar: --show=activity (profile requires public token confirmation). Combine sections with --show=stars,commits,prs,issues,languages,activity in the desired order. Private data is not yet available.\n');
+  } else {
+    const common = Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(CONFIG_SCHEMA, key)));
+    const config = normalizeConfiguration(common);
+    const target = resolveOutputPath(values.output);
+    await checkOutputTarget(target);
+    const demo = values.demo === true;
+    const snapshot = await collectCard(config, { demo, publicOnlyConfirmed: values['public-token-only'] === true, ...(process.env.GITOGRAPHY_TOKEN ? { token: process.env.GITOGRAPHY_TOKEN } : {}) });
+    const svg = renderCard(config, snapshot, { demo });
+    await writeSvgAtomically(target, svg);
+    process.stdout.write(`Generated ${demo ? 'sample' : `public ${config.scope}`} card: ${target}\n`);
+  }
+} catch (error) {
+  process.stderr.write(`${error instanceof Error ? error.message : 'SVG generation failed.'}\n`);
+  process.exitCode = 2;
+}

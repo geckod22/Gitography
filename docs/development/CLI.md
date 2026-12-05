@@ -1,0 +1,45 @@
+# Local SVG generation
+
+Use Node.js 24 or newer; development uses Node 26. Run commands from the repository root. Replace example with the intended GitHub username for live collection.
+
+## Demo cards
+
+```sh
+node src/node/cli.ts --demo --username=example --output=.cache/overview-dark.svg
+node src/node/cli.ts --demo --username=example --theme=github-light --output=.cache/overview-light.svg
+node src/node/cli.ts --demo --username=example --show=stars,commits,prs,issues,languages,activity --output=.cache/composed.svg
+```
+
+Demo cards use fictional values and visibly display Sample data. Statistics, languages, and calendars support standalone or composed output, light/dark palettes, color overrides, plain-text titles, and ordered sections. See [composition](RENDERING.md), [languages](RENDERING.md), and [calendar](RENDERING.md).
+
+## Live public repositories
+
+```sh
+node src/node/cli.ts --username=example --scope=repositories --repositories=example/app --show=stars,languages,activity --output=.cache/repository.svg
+```
+
+This path reads public metadata and the selected user's default-branch commits and opened PRs/issues without a token. Repository exclusions are applied before collection. Its activity is Selected repositories, not GitHub profile contributions. Pagination caps, inaccessible repositories, and malformed/incomplete responses stop generation.
+
+## Live public profile
+
+Copy .env.example to an ignored .env file and configure GITOGRAPHY_TOKEN with a classic public credential with no scopes. Do not paste credentials into commands or source files.
+
+```sh
+node --env-file=.env src/node/cli.ts --username=example --scope=profile --public-token-only --show=stars,commits,prs,issues,languages,activity --output=.cache/profile.svg
+```
+
+The --public-token-only flag is a trusted operator declaration, not automatic GitHub scope introspection. Never assert it for a credential with private access. A stars/languages-only public profile card does not require the credential. The CLI remains public-only; authorized private collection belongs to the [Action](CREDENTIAL_VERIFICATION.md).
+
+Profile activity follows GitHub contribution semantics, including anonymous counts already shared on the public profile. Profile scope rejects repository selections/exclusions. All period-based sources share a collection-start cutoff across UTC midnight; collection completion and observation timestamps are recorded separately. Reads are not an atomic GitHub snapshot. See [metric scopes](METRIC_CONTRACT.md) and [collection limits](COLLECTION.md).
+
+## Output and errors
+
+The default destination is assets/gitography.svg. The CLI validates output before collection and publishes through an exclusively created, flushed temporary file followed by rename. Collection, input, and filesystem failures preserve the previous SVG. See [CLI output](FILESYSTEM.md) for concurrency and filesystem limits; the Action adds stricter workspace containment.
+
+The fixed-width SVG scales when embedded at narrower widths, rather than reflowing. Titles are escaped and shortened visually while remaining complete in accessible metadata. Partial/unavailable data is labeled explicitly and never rendered as fabricated zero values.
+
+## Static example maintenance
+
+Generate fictional dark/light cards using --demo and the corresponding example output paths. Updated observation timestamps can change SVG bytes. Do not replace samples with private records or credentials.
+
+After an approved commit/push, inspect [the gallery](../../examples/README.md) on GitHub in light/dark appearance and at narrow widths. Check images, accessible descriptions, scope/period notices, readable text, clipping, and theme-aware embedding. Local XML/raster checks do not prove GitHub image handling or theme selection.

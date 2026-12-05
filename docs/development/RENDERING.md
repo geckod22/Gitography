@@ -1,0 +1,21 @@
+# Rendering architecture
+
+The renderers in src/core/ produce self-contained SVGs. renderCard groups consecutive overview counters, renders languages and calendars as independent panels, and composes panels in requested show order. Each panel retains its scope, observation information, and accessible description. User strings are escaped; generated output contains no scripts, embedded HTML, remote fonts, or images.
+
+## Layout
+
+Panels have a fixed width of 580 pixels and vertical gaps of 12 pixels. Overview panels are 276 pixels tall; calendars are 350 pixels. Language height depends on displayed rows, up to 452 pixels. The largest six-section composition is currently 580 by 1678 pixels. A single section retains standalone output. Narrow embedding scales the SVG rather than reflowing its contents.
+
+The outer SVG combines panel descriptions. Nested title/description identifiers are rewritten to remain unique. Titles can be visually shortened while accessible metadata preserves their full text. Numeric formatting uses a shared fixed-locale formatter.
+
+## Languages and calendar
+
+Language aggregation excludes configured names before computing the denominator, sorts by byte count with name tie-breaking, and displays up to six rows. If necessary, five languages plus Other retain the full denominator. Largest-remainder allocation makes displayed one-decimal percentages total 100.0%. Empty or incomplete data must not fabricate a denominator. The local language palette falls back to the configured accent.
+
+Calendar input must cover exactly the 365 period dates and have a consistent total. Weeks start on Sunday; today is outlined and partial. Four positive intensity levels are relative to the largest day count. Missing or partial data produces an unavailable state rather than a zero-valued heatmap. ISO date fields supply month labels. The period generator formats month prefixes rather than allocating a Date for every day; equivalence tests cover month, leap-year, and century boundaries.
+
+## Data and output boundaries
+
+Collectors assemble a shared snapshot at a common activity cutoff. Rendering does not fetch GitHub data or grant permissions. Source/visibility validation belongs in the [collectors](COLLECTION.md) and [credential verifier](CREDENTIAL_VERIFICATION.md); output safety belongs in the [Action adapter](ACTION_INTERNALS.md) and [filesystem writer](FILESYSTEM.md).
+
+Tests cover ordering, scope labels, unique IDs, dimensions, escaping, zero/partial states, totals, and standalone/composed compatibility. Maintainers can regenerate fictional examples using [the CLI](CLI.md). Inspect the [gallery](../../examples/README.md) on GitHub in light/dark appearance and at narrow widths after publishing changes.

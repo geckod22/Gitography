@@ -1,0 +1,23 @@
+{
+  "description": "Synthetic GitHub responses; no live account data or credentials.",
+  "responses": [
+    {
+      "request": {
+        "method": "GET",
+        "path": "/users/example/repos",
+        "query": {
+          "page": "1"
+        }
+      },
+      "status": 429,
+      "headers": {
+        "retry-after": "60",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-resource": "core"
+      },
+      "body": {
+        "message": "Synthetic rate limit exceeded"
+      }
+    }
+  ]
+}

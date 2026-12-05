@@ -1,0 +1,68 @@
+# Metrics and appearance
+
+Use show to select sections and their order:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: stars,commits,prs,issues,languages,activity
+  theme: github-dark
+  title: My GitHub activity
+  output: assets/gitography.svg
+```
+
+For a standalone language or calendar card, use show: languages or show: activity. Consecutive counters share a panel; placing languages or activity between them creates separate panels. Cards stack vertically. At narrow widths the image scales, so separate cards can be easier to read.
+
+## Metric scopes
+
+| Scope | What the activity measures |
+|---|---|
+| profile (default) | GitHub profile contributions and contribution calendar |
+| repositories | Default-branch commits and PRs/issues opened by username in the selected repositories |
+
+Activity covers 365 UTC dates including partial today. Stars and language bytes are current snapshots. Profile calendars can include anonymous private counts the owner already shares publicly, and can include contribution categories beyond the displayed counters. Do not add repository totals to a profile calendar.
+
+To select public repositories without a PAT:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  scope: repositories
+  repositories: YOUR_USERNAME/project-one,YOUR_USERNAME/project-two
+  token: ''
+  show: stars,commits,prs,issues,languages,activity
+```
+
+Use exclude_repos to remove a selected repository from every metric. Profile scope does not allow repository selection or exclusions. Different scopes can produce different counts, even for the same username.
+
+## Languages and calendar
+
+Languages measure repository code bytes, not personal authorship, proficiency, or time spent coding. Forks are excluded from language aggregation. Use exclude_languages: HTML,CSS to remove languages before calculating percentages. Cards display up to six rows, combining smaller languages into Other when needed. Empty data is labeled explicitly.
+
+The calendar uses Sunday-start weeks, marks today as partial with an outlined cell, and colors activity relative to the largest day count. A genuine zero-activity period is different from unavailable data. Selected-repository calendars count commits plus opened PRs/issues; they do not reproduce the GitHub profile calendar.
+
+## Colors and embedding
+
+Choose github-dark or github-light. Override bg, text, accent, and border with six hexadecimal digits without #:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  theme: github-light
+  accent: a371f7
+  show: stars,languages
+  output: assets/gitography-light.svg
+```
+
+Generate two files to support GitHub appearance switching:
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/gitography-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/gitography-light.svg">
+  <img alt="My GitHub activity" src="assets/gitography-light.svg" width="580">
+</picture>
+```
+
+Both files must be generated and committed. See [the sample gallery](../../examples/README.md) and [all inputs](ACTION.md) for examples and supported values.
