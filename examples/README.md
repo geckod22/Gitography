@@ -54,6 +54,16 @@ A small light visits active days and leaves an afterglow. Weeks are visited left
 
 Use `activity_style: firefly` or choose a still calendar with `activity_motion: static`. See [firefly setup](../docs/usage/CARDS.md#firefly).
 
+## Activity garden
+
+Each active Sunday-start week grows a plant. Height and flowers reflect weekly totals relative to the busiest week; boundary weeks include only dates in the 365-date period. Empty weeks have bare ground. These are fictional weekly views, not daily heatmaps.
+
+![Sample activity garden in the dark theme](garden-dark.svg)
+
+![Sample activity garden in the light theme](garden-light.svg)
+
+Use `activity_style: garden`, or add `activity_motion: static` for a fully grown still garden. See [garden setup](../docs/usage/CARDS.md#garden).
+
 ## Combined sections
 
 Overview, languages, and calendar can also be generated as a single SVG. This fictional example follows the reader's theme:

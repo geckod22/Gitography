@@ -75,6 +75,23 @@ with:
 
 The 40-second animation moves through weeks from left to right, alternating downward and upward visits. The route is decorative, not a chronological replay. Daily intensity and the total keep the same meaning as the regular calendar. Empty periods have no firefly; a single active day has a hovering light. `activity_motion: static` keeps a complete still calendar. Reduced-motion preferences request that the moving layer be hidden, subject to the image viewer's behavior. Both themes, custom colors, standalone cards, and composed cards are supported with the same credentials.
 
+### Garden
+
+Use `activity_style: garden` to grow a plant for each active week:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: activity
+  activity_style: garden
+  output: assets/activity-garden.svg
+```
+
+The garden grows in an 18-second loop. Weeks start on Sunday; the first and last weeks include only dates within the 365-date period. Taller plants and flowers reflect larger weekly totals relative to the busiest week. Weeks with no activity show bare ground. Each week's tooltip gives its date range and count. The outlined ground marker identifies the week containing partial today.
+
+The garden is a weekly view, not a daily heatmap. Its total, scope, credentials, and private-data rules are unchanged. Use `activity_motion: static` for a fully grown still garden. Reduced-motion preferences also request a fully grown garden, subject to the image viewer's behavior. Both themes and composed cards are supported; foliage stays green while theme and accent colors affect flowers and card details.
+
 ## Colors and embedding
 
 Choose github-dark or github-light. Override bg, text, accent, and border with six hexadecimal digits without #:

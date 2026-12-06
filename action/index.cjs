@@ -41,7 +41,7 @@ var CONFIG_SCHEMA = {
   exclude_languages: { description: "Languages excluded from byte totals", default: "", limit: 20 },
   period: { description: "365 UTC dates including partial today", default: "last-year", values: ["last-year"] },
   theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
-  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly"] },
+  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly", "garden"] },
   activity_motion: { description: "Activity animation mode", default: "animated", values: ["animated", "static"] },
   bg: { description: "Background override", default: null },
   text: { description: "Text override", default: null },
@@ -1299,6 +1299,67 @@ function renderActivityFirefly(config, cells) {
   return `<style>@media(prefers-reduced-motion:reduce){.gitography-firefly-motion{display:none}}</style><g class="gitography-firefly-motion" aria-hidden="true">${afterglow}${route}<g${anchor}><g opacity="0"><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.03;.9;.95;1" dur="${duration}" repeatCount="indefinite"/>${flight}<circle r="10" fill="#${accent}" opacity=".05"/><circle r="7" fill="#${accent}" opacity=".12"/><circle r="4.5" fill="#${accent}" opacity=".24"/><g><animateTransform attributeName="transform" type="scale" values="1 .45;1 1;1 .45" dur=".12s" repeatCount="indefinite"/><ellipse cx="-1.5" cy="-2.4" rx="2.8" ry="1.5" transform="rotate(28)" fill="#${text}" opacity=".7"/><ellipse cx="-1.5" cy="2.4" rx="2.8" ry="1.5" transform="rotate(-28)" fill="#${text}" opacity=".7"/></g><ellipse rx="2.7" ry="1.8" fill="#${accent}"/><circle cx="1.7" r="1.3" fill="#${text}"/></g></g></g>`;
 }
 
+// src/core/activity-weeks.ts
+function activityWeeks(calendar) {
+  const first = calendar.days[0];
+  if (!first) return [];
+  const offset = (/* @__PURE__ */ new Date(`${first.date}T00:00:00Z`)).getUTCDay();
+  const weeks = [];
+  calendar.days.forEach((day, index) => {
+    const column = Math.floor((index + offset) / 7);
+    let week = weeks.at(-1);
+    if (!week || week.index !== column) {
+      week = { index: column, days: [], total: 0 };
+      weeks.push(week);
+    }
+    week.days.push({ ...day });
+    week.total += day.count;
+  });
+  return weeks;
+}
+
+// src/core/render-activity-garden.ts
+function renderActivityGarden(config, calendar, unit) {
+  const weeks = activityWeeks(calendar);
+  const max = Math.max(...weeks.map((week) => week.total), 1);
+  const animated = config.activityMotion === "animated" && calendar.total > 0;
+  const dark = config.theme === "github-dark";
+  const stem = dark ? "76b994" : "397849";
+  const leaf = dark ? "4a997c" : "4b8c5f";
+  const { accent, border, text } = config.colors;
+  const keyframes = [];
+  const plants = weeks.map((week) => {
+    const from = week.days[0]?.date ?? "";
+    const to = week.days.at(-1)?.date ?? "";
+    const last = week === weeks.at(-1);
+    const ground = `<ellipse cy="2" rx="3" ry="1.3" fill="#${border}"/>${last ? `<ellipse cy="2" rx="4" ry="2.3" fill="none" stroke="#${accent}" stroke-width=".7"/>` : ""}`;
+    const title = `${from} \u2013 ${to}: ${formatCount(week.total)} ${unit}${last ? " (includes partial today)" : ""}`;
+    const wrapper = `<g data-week-start="${from}" data-week-end="${to}" data-week-total="${week.total}" transform="translate(${28 + week.index * 10} 233)"><title>${escapeSvg(title)}</title>${ground}`;
+    if (!week.total) return `${wrapper}</g>`;
+    const ratio = week.total / max;
+    const height = 14 + ratio * 64;
+    const bend = (week.index % 3 - 1) * 1.2;
+    const bloom = ratio >= 0.65;
+    const petal = ratio >= 0.85 ? dark ? "f4d47c" : "9c6a14" : week.index % 3 === 0 ? accent : text;
+    const begin = 3 + week.index / 52 * 57;
+    if (animated) {
+      keyframes.push(`@keyframes gitography-garden-grow-${week.index}{0%,${begin.toFixed(3)}%{transform:scale(1,.015)}${(begin + 5.5).toFixed(3)}%{transform:scale(1,1.035)}${(begin + 8).toFixed(3)}%,83%{transform:scale(1,1)}94%,100%{transform:scale(1,.015)}}`);
+      if (bloom) keyframes.push(`@keyframes gitography-garden-flower-${week.index}{0%,${(begin + 4.5).toFixed(3)}%{opacity:0}${(begin + 8.5).toFixed(3)}%,83%{opacity:1}94%,100%{opacity:0}}`);
+    }
+    const leaves = [0.3, 0.55, ...height > 60 ? [0.74] : []].map((fraction, index) => {
+      const side = (week.index + index) % 2 ? 1 : -1;
+      const y = -height * fraction;
+      return `<path d="M0 ${y} Q${side * 7} ${y - 9} ${side * 5} ${y - 3} Q${side * 3} ${y + 1} 0 ${y}" fill="#${index % 2 ? stem : leaf}"/>`;
+    }).join("");
+    const petals = Array.from({ length: 5 }, (_, index) => `<ellipse cy="-2.5" rx="1.5" ry="2.5" fill="#${petal}" transform="rotate(${index * 72})"/>`).join("");
+    const flower = bloom ? `<g transform="translate(${bend} ${-height})"><g${animated ? ` class="gitography-garden-flower" style="animation-name:gitography-garden-flower-${week.index}"` : ""}>${petals}<circle r="1.3" fill="#${accent}"/></g></g>` : `<path d="M${bend} ${-height}q-4 -6 -5 -3q-1 4 5 3q4 -7 6 -4q1 4 -6 4" fill="#${stem}"/>`;
+    return `${wrapper}<g data-plant="true"${animated ? ` class="gitography-garden-growth" style="animation-name:gitography-garden-grow-${week.index}"` : ""}><path d="M0 0 Q${-bend} ${-height * 0.48} ${bend} ${-height}" fill="none" stroke="#${stem}" stroke-width="1.1" stroke-linecap="round"/>${leaves}${flower}</g></g>`;
+  }).join("");
+  const style = animated ? `<style>${keyframes.join("")}.gitography-garden-growth,.gitography-garden-flower{animation-duration:18s;animation-timing-function:linear;animation-iteration-count:infinite;transform-origin:0 0}@media(prefers-reduced-motion:reduce){.gitography-garden-growth,.gitography-garden-flower{animation:none!important}}</style>` : "";
+  const empty = calendar.total === 0 ? `<text x="24" y="187" fill="#${text}" font-size="12">No activity in this period</text>` : "";
+  return `${style}<path d="M24 236H556" stroke="#${border}"/>${plants}${empty}`;
+}
+
 // src/core/render-calendar.ts
 function renderCalendar(config, snapshot, options = {}) {
   if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "activity" || snapshot.activityDefinition !== (config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity")) throw new Error("Calendar configuration mismatch.");
@@ -1309,7 +1370,8 @@ function renderCalendar(config, snapshot, options = {}) {
   const { bg, text, accent, border } = config.colors;
   const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
   const unit = config.scope === "profile" ? "contributions" : "repository events";
-  const titles = { calendar: "Activity calendar", pulse: "Activity pulse", firefly: "Activity firefly" };
+  const garden = config.activityStyle === "garden";
+  const titles = { calendar: "Activity calendar", pulse: "Activity pulse", firefly: "Activity firefly", garden: "Activity garden" };
   const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? titles[config.activityStyle] : config.title;
   const nodes = [];
   const label = (x, y, value, size = 12, color = text, weight = 400) => {
@@ -1333,21 +1395,25 @@ function renderCalendar(config, snapshot, options = {}) {
       if (day.date.slice(8) === "01") label(x, 139, months[Number(day.date.slice(5, 7)) - 1] ?? "", 10);
       const opacity = day.count === 0 ? 0.5 : Math.ceil(day.count / max * 4) / 4;
       const today = index === calendar.days.length - 1;
-      nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
+      if (!garden) nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
     });
     if (config.activityStyle === "pulse") nodes.push(renderActivityPulse(config, cells));
     if (config.activityStyle === "firefly") nodes.push(renderActivityFirefly(config, cells));
+    if (garden) nodes.push(renderActivityGarden(config, calendar, unit));
     label(24, 254, `${formatCount(calendar.total)} ${unit} \xB7 365 dates`, 12, text, 600);
-    label(360, 254, "Less", 10);
-    for (let i = 0; i < 5; i++) nodes.push(`<rect x="${389 + i * 12}" y="245" width="8" height="9" rx="2" fill="#${i ? accent : border}" fill-opacity="${i ? i / 4 : 0.5}"/>`);
-    label(454, 254, "More", 10);
-  } else label(24, 187, "Calendar unavailable \xB7 incomplete collection");
+    if (garden) label(390, 254, "One plant per active week", 10);
+    else {
+      label(360, 254, "Less", 10);
+      for (let i = 0; i < 5; i++) nodes.push(`<rect x="${389 + i * 12}" y="245" width="8" height="9" rx="2" fill="#${i ? accent : border}" fill-opacity="${i ? i / 4 : 0.5}"/>`);
+      label(454, 254, "More", 10);
+    }
+  } else label(24, 187, `${garden ? "Garden" : "Calendar"} unavailable \xB7 incomplete collection`);
   nodes.push(`<path d="M24 270H556" stroke="#${border}"/>`);
-  label(24, 289, "Today is partial \xB7 outlined cell", 10);
+  label(24, 289, garden ? "Today is partial \xB7 outlined ground marks the last week" : "Today is partial \xB7 outlined cell", 10);
   label(24, 307, config.scope === "profile" ? snapshot.visibility === "private-authorized" ? "Authorized profile calendar; repository events are not added." : "Includes anonymous counts already shared on the profile." : "Default-branch commits + PRs and issues opened.", 10);
   const observed = metric.provenance?.observedAt;
   const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
-  const visualDescription = config.activityStyle === "pulse" ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : config.activityStyle === "firefly" ? "One cell per UTC date. A decorative firefly visits active days by week, alternating down and up. Its route is not a chronological replay; cell intensity represents daily activity. " : "";
+  const visualDescription = config.activityStyle === "pulse" ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : config.activityStyle === "firefly" ? "One cell per UTC date. A decorative firefly visits active days by week, alternating down and up. Its route is not a chronological replay; cell intensity represents daily activity. " : garden ? "One plant per active Sunday-start week. Plant height and flowers reflect weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Not a daily heatmap. " : "";
   label(24, 331, `${privateNote || (options.demo ? "Sample data" : "Gitography")}${observed ? ` \xB7 Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : " \xB7 No complete data"}`, 10, accent, 600);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${visualDescription}${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
