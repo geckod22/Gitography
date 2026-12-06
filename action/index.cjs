@@ -41,6 +41,8 @@ var CONFIG_SCHEMA = {
   exclude_languages: { description: "Languages excluded from byte totals", default: "", limit: 20 },
   period: { description: "365 UTC dates including partial today", default: "last-year", values: ["last-year"] },
   theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
+  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse"] },
+  activity_motion: { description: "Activity animation mode", default: "animated", values: ["animated", "static"] },
   bg: { description: "Background override", default: null },
   text: { description: "Text override", default: null },
   accent: { description: "Accent override", default: null },
@@ -96,6 +98,8 @@ function normalizeConfiguration(input) {
   const scope = choice("scope", values.scope ?? CONFIG_SCHEMA.scope.default, CONFIG_SCHEMA.scope.values);
   const period = choice("period", values.period ?? CONFIG_SCHEMA.period.default, CONFIG_SCHEMA.period.values);
   const theme = choice("theme", values.theme ?? CONFIG_SCHEMA.theme.default, CONFIG_SCHEMA.theme.values);
+  const activityStyle = choice("activity_style", values.activity_style ?? CONFIG_SCHEMA.activity_style.default, CONFIG_SCHEMA.activity_style.values);
+  const activityMotion = choice("activity_motion", values.activity_motion ?? CONFIG_SCHEMA.activity_motion.default, CONFIG_SCHEMA.activity_motion.values);
   const colors2 = { ...THEMES[theme] };
   for (const key of ["bg", "text", "accent", "border"]) {
     const color = values[key];
@@ -109,7 +113,7 @@ function normalizeConfiguration(input) {
   const title = values.title ?? (scope === "profile" ? "GitHub profile" : "Selected repositories");
   if (!title || [...title].length > CONFIG_SCHEMA.title.limit || [...title].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) fail("title", "Use a plain-text title of 1\u201380 characters without control characters.");
   const excludeLanguages = list("exclude_languages", values.exclude_languages ?? "", 20, (item) => SUPPORTED_LANGUAGES.find((name) => name.toLowerCase() === item.toLowerCase()) ?? fail("exclude_languages", "Unsupported language exclusion name."));
-  const shared = { username, period, timezone: "UTC", theme, colors: colors2, show, title, excludeLanguages };
+  const shared = { username, period, timezone: "UTC", theme, activityStyle, activityMotion, colors: colors2, show, title, excludeLanguages };
   if (scope === "profile") {
     if (Object.hasOwn(values, "repositories") || Object.hasOwn(values, "exclude_repos")) fail("scope", "Repository selection and exclusions require scope=repositories.");
     return { ...shared, scope, repositories: [], excludeRepos: [], effectiveRepositories: [] };
@@ -1251,6 +1255,21 @@ function renderLanguages(config, snapshot, options = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. Current repository language bytes. Forks excluded. ${privateNote} ${shares.map((item) => `${item.name}: ${item.percentage.toFixed(1)}%`).join(". ")} ${metric.status === "complete" ? "" : "Percentages unavailable because collection is incomplete."}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
+// src/core/render-activity-motion.ts
+function renderActivityPulse(config, cells) {
+  if (config.activityMotion === "static" || !cells.some((cell) => cell.count > 0)) return "";
+  const { accent, text } = config.colors;
+  const active = cells.filter((cell) => cell.count > 0);
+  const max = Math.max(...active.map((cell) => cell.count), 1);
+  const flashes = active.map((cell) => {
+    const delay = ((cell.x - 24) / 530 * 8).toFixed(4);
+    const strength = (0.35 + 0.65 * cell.count / max).toFixed(4);
+    return `<g opacity="${strength}"><rect class="gitography-pulse-day" x="${cell.x}" y="${cell.y}" width="8" height="9" rx="2" fill="#${accent}" opacity="0" style="animation-delay:${delay}s"/><rect class="gitography-pulse-day" x="${cell.x + 2}" y="${cell.y + 2}" width="4" height="5" rx="1" fill="#${text}" opacity="0" style="animation-delay:${delay}s"/></g>`;
+  }).join("");
+  const trail = Array.from({ length: 10 }, (_, index) => `<path d="M${-index * 3} 147v87" stroke="#${accent}" stroke-width="3" opacity="${((10 - index) / 100).toFixed(2)}"/>`).join("");
+  return `<style>@keyframes gitography-pulse-day{0%,18%,100%{opacity:0}2%{opacity:1}6%{opacity:.55}}@keyframes gitography-pulse-beam{0%{transform:translateX(24px);opacity:0}2%{opacity:.7}66.6667%{transform:translateX(554px);opacity:.7}70%,100%{transform:translateX(554px);opacity:0}}.gitography-pulse-day{animation:gitography-pulse-day 12s linear infinite}.gitography-pulse-beam{animation:gitography-pulse-beam 12s linear infinite}@media(prefers-reduced-motion:reduce){.gitography-pulse-motion{display:none}.gitography-pulse-day,.gitography-pulse-beam{animation:none}}</style><g class="gitography-pulse-motion" aria-hidden="true">${flashes}<g class="gitography-pulse-beam" opacity="0">${trail}<path d="M0 147v87" stroke="#${accent}" stroke-width="1"/></g></g>`;
+}
+
 // src/core/render-calendar.ts
 function renderCalendar(config, snapshot, options = {}) {
   if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "activity" || snapshot.activityDefinition !== (config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity")) throw new Error("Calendar configuration mismatch.");
@@ -1261,7 +1280,8 @@ function renderCalendar(config, snapshot, options = {}) {
   const { bg, text, accent, border } = config.colors;
   const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
   const unit = config.scope === "profile" ? "contributions" : "repository events";
-  const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? "Activity calendar" : config.title;
+  const pulse = config.activityStyle === "pulse";
+  const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? pulse ? "Activity pulse" : "Activity calendar" : config.title;
   const nodes = [];
   const label = (x, y, value, size = 12, color = text, weight = 400) => {
     nodes.push(`<text x="${x}" y="${y}" fill="#${color}" font-size="${size}" font-weight="${weight}">${escapeSvg(value)}</text>`);
@@ -1275,15 +1295,18 @@ function renderCalendar(config, snapshot, options = {}) {
     const max = Math.max(...calendar.days.map((day) => day.count), 1);
     const offset = (/* @__PURE__ */ new Date(`${calendar.days[0]?.date}T00:00:00Z`)).getUTCDay();
     const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const cells = [];
     calendar.days.forEach((day, index) => {
       const slot = index + offset;
       const x = 24 + Math.floor(slot / 7) * 10;
       const y = 150 + slot % 7 * 12;
+      cells.push({ x, y, count: day.count });
       if (day.date.slice(8) === "01") label(x, 139, months[Number(day.date.slice(5, 7)) - 1] ?? "", 10);
       const opacity = day.count === 0 ? 0.5 : Math.ceil(day.count / max * 4) / 4;
       const today = index === calendar.days.length - 1;
       nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
     });
+    if (pulse) nodes.push(renderActivityPulse(config, cells));
     label(24, 254, `${formatCount(calendar.total)} ${unit} \xB7 365 dates`, 12, text, 600);
     label(360, 254, "Less", 10);
     for (let i = 0; i < 5; i++) nodes.push(`<rect x="${389 + i * 12}" y="245" width="8" height="9" rx="2" fill="#${i ? accent : border}" fill-opacity="${i ? i / 4 : 0.5}"/>`);
@@ -1295,7 +1318,7 @@ function renderCalendar(config, snapshot, options = {}) {
   const observed = metric.provenance?.observedAt;
   const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
   label(24, 331, `${privateNote || (options.demo ? "Sample data" : "Gitography")}${observed ? ` \xB7 Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : " \xB7 No complete data"}`, 10, accent, 600);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${pulse ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : ""}${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
 // src/core/render-card.ts

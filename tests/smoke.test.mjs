@@ -21,6 +21,20 @@ test('the CLI rejects unimplemented options', () => {
   assert.match(result.stderr, /Unknown option/);
 });
 
+test('the bundled CLI accepts pulse configuration and exports animated and static activity', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-pulse-'));
+  try {
+    for (const motion of ['animated', 'static']) {
+      const output = join(directory, `${motion}.svg`);
+      execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=activity', '--activity_style=pulse', `--activity_motion=${motion}`, `--output=${output}`]);
+      const svg = readFileSync(output, 'utf8');
+      assert.match(svg, /Activity pulse/);
+      assert.equal(svg.includes('<style>'), motion === 'animated');
+      assert.equal([...svg.matchAll(/data-date=/g)].length, 365);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test('the Action bundle rejects execution without runner context', () => {
   const result = spawnSync(process.execPath, [action], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'false' } });
   assert.equal(result.status, 1);

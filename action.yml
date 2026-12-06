@@ -30,6 +30,14 @@ inputs:
   bg:
     description: Background override as six hexadecimal digits without a hash prefix. Blank uses the theme.
     required: false
+  activity_style:
+    description: Activity panel appearance, either calendar or pulse. Requires activity in show.
+    required: false
+    default: calendar
+  activity_motion:
+    description: Activity animation mode, either animated or static. Does not animate the default calendar.
+    required: false
+    default: animated
   text:
     description: Text color override as six hexadecimal digits without a hash prefix. Blank uses the theme.
     required: false

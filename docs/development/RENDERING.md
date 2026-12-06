@@ -14,6 +14,14 @@ Language aggregation excludes configured names before computing the denominator,
 
 Calendar input must cover exactly the 365 period dates and have a consistent total. Weeks start on Sunday; today is outlined and partial. Four positive intensity levels are relative to the largest day count. Missing or partial data produces an unavailable state rather than a zero-valued heatmap. ISO date fields supply month labels. The period generator formats month prefixes rather than allocating a Date for every day; equivalence tests cover month, leap-year, and century boundaries.
 
+## Activity motion
+
+`activity_style=calendar` preserves the original static output. `activity_style=pulse` uses the same validated calendar and panel dimensions, adding a decorative CSS wave through `render-activity-motion.ts`. It neither modifies counts nor requests collection. Style selection does not implicitly include Activity in `show`.
+
+The complete 365-date heatmap, date titles, total, today outline, scope, observation information, and private-data note remain outside the motion layer. `activity_motion=static` emits no animation markup. Empty or incomplete activity emits no moving layer. Decorative nodes are hidden from assistive technology; the panel description explains the visual mapping.
+
+CSS keyframes use fixed renderer-owned names, no dynamic user values. Overlay opacity defaults to zero, so missing CSS animation support leaves the complete static heatmap. A reduced-motion media query hides the overlay and disables animations. There are no scripts, external resources, or filter/gradient IDs to collide with other panels. Actual GitHub image rendering and reduced-motion propagation must be checked remotely; local rendering does not establish them.
+
 ## Data and output boundaries
 
 Collectors assemble a shared snapshot at a common activity cutoff. Rendering does not fetch GitHub data or grant permissions. Source/visibility validation belongs in the [collectors](COLLECTION.md) and [credential verifier](CREDENTIAL_VERIFICATION.md); output safety belongs in the [Action adapter](ACTION_INTERNALS.md) and [filesystem writer](FILESYSTEM.md).

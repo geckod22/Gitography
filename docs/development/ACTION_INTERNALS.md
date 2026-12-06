@@ -15,6 +15,8 @@ The Action uses the same names, values, and defaults as the shared schema in `sr
 | `exclude_languages` | Empty | Exclude supported language names before calculating shares |
 | `period` | `last-year` | Exactly 365 UTC dates, including partial today |
 | `theme` | `github-dark` | Shared dark/light palette |
+| `activity_style` | `calendar` | Calendar or pulse appearance; only affects a requested Activity panel |
+| `activity_motion` | `animated` | Animated or static activity; calendar remains static |
 | `bg`, `text`, `accent`, `border` | From theme | Six hexadecimal digits without `#` |
 | `show` | `stars,commits,prs,issues` | Ordered counters and optional languages/activity sections |
 | `title` | Scope-specific | Plain text, up to 80 Unicode code points |
@@ -27,7 +29,7 @@ GitHub exposes JavaScript Action inputs through `INPUT_*` environment variables.
 
 - Trim input values at the adapter boundary. Reject blank `username`.
 - Blank optional values mean unset at this Action boundary. Omit blank `repositories`, `exclude_repos`, color overrides, and `title` before calling the shared validator. Otherwise empty runner values would incorrectly conflict with profile scope or defeat the theme/title defaults.
-- Apply declared defaults to blank `scope`, `period`, `theme`, `show`, `include_private`, and `output`; blank language exclusions mean an empty list.
+- Apply declared defaults to blank `scope`, `period`, `theme`, `activity_style`, `activity_motion`, `show`, `include_private`, and `output`; blank language exclusions mean an empty list.
 - This boundary cannot reliably distinguish omitted values from explicit empty strings after runner defaults/environment injection. It does not change the stricter direct common parser: a nonblank repository selection/exclusion in profile scope must still fail, and nonblank invalid values must never be silently ignored.
 - For credentials, a missing workflow input receives the metadata default `${{ github.token }}`. A blank token reaching the adapter means no usable credential; do not read the CLI `.env` or invent another token fallback. Reject collection that requires a credential when none is usable.
 

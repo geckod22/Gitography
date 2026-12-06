@@ -34,6 +34,16 @@ These fictional calendars use exactly 365 UTC dates and mark today as partial. R
 
 ![Sample profile calendar in the light theme](calendar-light.svg)
 
+## Activity pulse
+
+The same daily calendar can carry a decorative wave of light. Counts remain visible throughout the animation; use `activity_motion: static` for a still version. Both examples use fictional data.
+
+![Sample activity pulse in the dark theme](pulse-dark.svg)
+
+![Sample activity pulse in the light theme](pulse-light.svg)
+
+See [animated activity setup](../docs/usage/CARDS.md#animated-activity).
+
 ## Combined sections
 
 Overview, languages, and calendar can also be generated as a single SVG. This fictional example follows the reader's theme:

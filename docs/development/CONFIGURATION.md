@@ -15,6 +15,8 @@ Use identical names and meanings in CLI configuration and Action inputs.
 | `exclude_languages` | Comma-separated GitHub language names | Empty | Remove languages from byte totals and percentage denominators |
 | `period` | `last-year` | `last-year` | Exactly 365 UTC calendar dates including partial today |
 | `theme` | `github-dark`, `github-light` | `github-dark` | Base color palette |
+| `activity_style` | `calendar`, `pulse` | `calendar` | Appearance of the requested Activity panel |
+| `activity_motion` | `animated`, `static` | `animated` | Motion for animated activity styles; calendar stays static |
 | `bg` | Six hexadecimal digits, without # | From theme | Background override |
 | `text` | Six hexadecimal digits, without # | From theme | Text override |
 | `accent` | Six hexadecimal digits, without # | From theme | Accent override |

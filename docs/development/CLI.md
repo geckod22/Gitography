@@ -12,6 +12,17 @@ node src/node/cli.ts --demo --username=example --show=stars,commits,prs,issues,l
 
 Demo cards use fictional values and visibly display Sample data. Statistics, languages, and calendars support standalone or composed output, light/dark palettes, color overrides, plain-text titles, and ordered sections. See [composition](RENDERING.md), [languages](RENDERING.md), and [calendar](RENDERING.md).
 
+## Activity styles
+
+Generate a pulse card without live credentials:
+
+```sh
+node src/node/cli.ts --demo --username=example --show=activity --activity_style=pulse --output=.cache/activity-pulse.svg
+node src/node/cli.ts --demo --username=example --show=activity --activity_style=pulse --activity_motion=static --theme=github-light --output=.cache/activity-pulse-static.svg
+```
+
+The same options work with live collection and composed cards. `activity_style` accepts `calendar` (default) or `pulse`; `activity_motion` accepts `animated` (default) or `static`. Selecting a style does not add Activity to `show`. See [rendering](RENDERING.md#activity-motion) for static fallbacks and browser validation limits.
+
 ## Live public repositories
 
 ```sh

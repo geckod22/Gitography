@@ -8,6 +8,8 @@ test('profile defaults are explicit, independent, and contain no credentials', (
   assert.equal(first.scope, 'profile');
   assert.equal(first.period, 'last-year');
   assert.equal(first.timezone, 'UTC');
+  assert.equal(first.activityStyle, 'calendar');
+  assert.equal(first.activityMotion, 'animated');
   assert.deepEqual(first.show, ['stars', 'commits', 'prs', 'issues']);
   first.colors.bg = '123456';
   first.show.push('activity');
@@ -41,6 +43,8 @@ const invalid = [
   { title: '' }, { title: 'x'.repeat(81) }, { title: 'a\nb' },
   { exclude_languages: 'TypoScript' }, { exclude_languages: 'JavaScript,,Python' },
   { username: 42 }, { theme: null },
+  { activity_style: 'unknown' }, { activity_style: '' },
+  { activity_motion: 'false' }, { activity_motion: '' },
   { scope: 'repositories', repositories: Array.from({ length: 21 }, (_, i) => `example/r${i}`).join(',') },
 ];
 for (const [index, input] of invalid.entries()) {

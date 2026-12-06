@@ -42,6 +42,24 @@ Languages measure repository code bytes, not personal authorship, proficiency, o
 
 The calendar uses Sunday-start weeks, marks today as partial with an outlined cell, and colors activity relative to the largest day count. A genuine zero-activity period is different from unavailable data. Selected-repository calendars count commits plus opened PRs/issues; they do not reproduce the GitHub profile calendar.
 
+## Animated activity
+
+Choose `activity_style: pulse` to send a wave of light across the activity calendar. It uses the same dates, totals, scope, and credential as the regular calendar. Include `activity` in `show`; choosing a style does not add that section automatically.
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: activity
+  activity_style: pulse
+  activity_motion: animated
+  output: assets/activity-pulse.svg
+```
+
+Use the same options with `show: stars,commits,languages,activity` to put the animated panel in a complete card. Run separate generation steps with different output paths to keep both a regular calendar and a pulse card.
+
+The wave is decorative; cell intensity represents the daily count. The full calendar remains visible during the animation. Set `activity_motion: static` for a still image. The animation also requests a static presentation when the viewer prefers reduced motion; image viewers can handle this preference differently. A viewer without animation support still receives the full heatmap. Both themes and custom colors apply. `activity_style: calendar` remains the default and is always static.
+
 ## Colors and embedding
 
 Choose github-dark or github-light. Override bg, text, accent, and border with six hexadecimal digits without #:

@@ -11,6 +11,8 @@ export const CONFIG_SCHEMA = {
   exclude_languages: { description: 'Languages excluded from byte totals', default: '', limit: 20 },
   period: { description: '365 UTC dates including partial today', default: 'last-year', values: ['last-year'] },
   theme: { description: 'Base color palette', default: 'github-dark', values: ['github-dark', 'github-light'] },
+  activity_style: { description: 'Activity panel appearance', default: 'calendar', values: ['calendar', 'pulse'] },
+  activity_motion: { description: 'Activity animation mode', default: 'animated', values: ['animated', 'static'] },
   bg: { description: 'Background override', default: null },
   text: { description: 'Text override', default: null },
   accent: { description: 'Accent override', default: null },
@@ -28,6 +30,8 @@ interface SharedConfig {
   period: 'last-year';
   timezone: 'UTC';
   theme: Theme;
+  activityStyle: typeof CONFIG_SCHEMA.activity_style.values[number];
+  activityMotion: typeof CONFIG_SCHEMA.activity_motion.values[number];
   colors: Record<'bg' | 'text' | 'accent' | 'border', string>;
   show: Section[];
   title: string;
@@ -84,6 +88,8 @@ export function normalizeConfiguration(input: Readonly<Record<string, unknown>>)
   const scope = choice('scope', values.scope ?? CONFIG_SCHEMA.scope.default, CONFIG_SCHEMA.scope.values);
   const period = choice('period', values.period ?? CONFIG_SCHEMA.period.default, CONFIG_SCHEMA.period.values);
   const theme = choice('theme', values.theme ?? CONFIG_SCHEMA.theme.default, CONFIG_SCHEMA.theme.values);
+  const activityStyle = choice('activity_style', values.activity_style ?? CONFIG_SCHEMA.activity_style.default, CONFIG_SCHEMA.activity_style.values);
+  const activityMotion = choice('activity_motion', values.activity_motion ?? CONFIG_SCHEMA.activity_motion.default, CONFIG_SCHEMA.activity_motion.values);
   const colors: SharedConfig['colors'] = { ...THEMES[theme] };
   for (const key of ['bg', 'text', 'accent', 'border'] as const) {
     const color = values[key];
@@ -99,7 +105,7 @@ export function normalizeConfiguration(input: Readonly<Record<string, unknown>>)
   if (!title || [...title].length > CONFIG_SCHEMA.title.limit || [...title].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) fail('title', 'Use a plain-text title of 1–80 characters without control characters.');
   const excludeLanguages = list('exclude_languages', values.exclude_languages ?? '', 20, item =>
     SUPPORTED_LANGUAGES.find(name => name.toLowerCase() === item.toLowerCase()) ?? fail('exclude_languages', 'Unsupported language exclusion name.'));
-  const shared = { username, period, timezone: 'UTC', theme, colors, show, title, excludeLanguages } satisfies SharedConfig;
+  const shared = { username, period, timezone: 'UTC', theme, activityStyle, activityMotion, colors, show, title, excludeLanguages } satisfies SharedConfig;
   if (scope === 'profile') {
     if (Object.hasOwn(values, 'repositories') || Object.hasOwn(values, 'exclude_repos')) fail('scope', 'Repository selection and exclusions require scope=repositories.');
     return { ...shared, scope, repositories: [], excludeRepos: [], effectiveRepositories: [] };
