@@ -74,6 +74,16 @@ Each active Sunday-start week builds part of a skyline. Building height reflects
 
 Use `activity_style: city`, or add `activity_motion: static` for a complete still skyline. See [city setup](../docs/usage/CARDS.md#city).
 
+## Activity constellation
+
+One star represents one active UTC date. Size and brightness reflect daily activity; lines link weekly highlights for decoration, not repository relationships. Background dust is not additional activity. These examples use fictional data.
+
+![Sample activity constellation in the dark theme](constellation-dark.svg)
+
+![Sample activity constellation in the light theme](constellation-light.svg)
+
+Use `activity_style: constellation`, or add `activity_motion: static` for the complete still sky. See [constellation setup](../docs/usage/CARDS.md#constellation).
+
 ## Combined sections
 
 Overview, languages, and calendar can also be generated as a single SVG. This fictional example follows the reader's theme:

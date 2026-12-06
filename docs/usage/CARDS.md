@@ -109,6 +109,25 @@ Each active Sunday-start week gets one building, whose height reflects its total
 
 Buildings rise and windows light up in a 20-second loop. Windows are decorative and inspired by daily activity; they do not count individual contributions. Background buildings, stars, the moon, and passing cars are also decorative. Use `activity_motion: static` for a complete still skyline. Reduced-motion preferences also request a complete still skyline, subject to the image viewer's behavior. Both themes, custom accent colors, and composed cards are supported, using the same scope, totals, and credentials as the regular calendar.
 
+### Constellation
+
+Use `activity_style: constellation` for a sky of active days:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: activity
+  activity_style: constellation
+  output: assets/activity-constellation.svg
+```
+
+Each active UTC date has one star; larger and brighter stars mean more activity relative to the busiest day. Tooltips show the date and count. Today is outlined when active; zero days have no star. The full 365-date period and total are unchanged.
+
+Stars appear progressively in a 22-second loop. A light follows the strongest day of each active Sunday-start week, with small branches to nearby highlights. Links and positions are decorative, not repository relationships. Background dust is not additional activity. With fewer than two active weeks there is no traveling light. Empty periods have no activity stars.
+
+Use `activity_motion: static` for the complete still constellation. Reduced-motion preferences also request a complete still view, subject to the image viewer's behavior. Both themes, custom accent colors, and composed cards are supported, using the same scope and credentials as the regular calendar.
+
 ## Colors and embedding
 
 Choose github-dark or github-light. Override bg, text, accent, and border with six hexadecimal digits without #:

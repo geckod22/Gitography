@@ -24,14 +24,18 @@ test('the CLI rejects unimplemented options', () => {
 test('the bundled CLI accepts animated styles and exports animated and static activity', () => {
   const directory = mkdtempSync(join(tmpdir(), 'gitography-pulse-'));
   try {
-    for (const style of ['pulse', 'firefly', 'garden', 'city']) for (const motion of ['animated', 'static']) {
+    for (const style of ['pulse', 'firefly', 'garden', 'city', 'constellation']) for (const motion of ['animated', 'static']) {
       const output = join(directory, `${style}-${motion}.svg`);
       execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=activity', `--activity_style=${style}`, `--activity_motion=${motion}`, `--output=${output}`]);
       const svg = readFileSync(output, 'utf8');
       assert.match(svg, new RegExp(`Activity ${style}`));
       assert.equal(svg.includes('<style>'), motion === 'animated');
       const weekly = style === 'garden' || style === 'city';
-      assert.equal([...svg.matchAll(/data-date=/g)].length, weekly ? 0 : 365);
+      if (style === 'constellation') {
+        const counts = [...svg.matchAll(/data-star-count="(\d+)"/g)].map(match => Number(match[1]));
+        assert.ok(counts.length > 0 && counts.length < 365);
+        assert.equal(counts.reduce((sum, value) => sum + value, 0), 1306);
+      } else assert.equal([...svg.matchAll(/data-date=/g)].length, weekly ? 0 : 365);
       if (weekly) assert.equal([...svg.matchAll(/data-week-total=/g)].length, 53);
     }
   } finally { rmSync(directory, { recursive: true, force: true }); }

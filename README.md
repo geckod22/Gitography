@@ -6,7 +6,7 @@ Gitography generates customizable SVG cards for GitHub profile and project READM
 
 The **GitHub Action** updates cards on a schedule and saves them directly in your repository. Your README displays the generated SVG files.
 
-Choose `activity_style: pulse` for a wave of light, `firefly` for a light visiting active days, `garden` for weekly plants, or `city` for a weekly skyline, with `activity` in `show`. Set `activity_motion: static` for a still image. The regular calendar remains the default. See [activity appearance](docs/usage/CARDS.md#animated-activity).
+Choose `activity_style: pulse` for a wave of light, `firefly` for a light visiting active days, `garden` for weekly plants, `city` for a weekly skyline, or `constellation` for a sky of active days, with `activity` in `show`. Set `activity_motion: static` for a still image. The regular calendar remains the default. See [activity appearance](docs/usage/CARDS.md#animated-activity).
 
 ## Preview
 

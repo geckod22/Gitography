@@ -41,7 +41,7 @@ var CONFIG_SCHEMA = {
   exclude_languages: { description: "Languages excluded from byte totals", default: "", limit: 20 },
   period: { description: "365 UTC dates including partial today", default: "last-year", values: ["last-year"] },
   theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
-  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly", "garden", "city"] },
+  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly", "garden", "city", "constellation"] },
   activity_motion: { description: "Activity animation mode", default: "animated", values: ["animated", "static"] },
   bg: { description: "Background override", default: null },
   text: { description: "Text override", default: null },
@@ -602,11 +602,11 @@ function languageShares(languages) {
   if (!total) return [];
   const display = sorted.length > 6 ? [...sorted.slice(0, 5), { name: "Other", bytes: sorted.slice(5).reduce((sum, item) => countValue(sum + item.bytes), 0) }] : sorted;
   const units = display.map((item) => item.bytes / total * 1e3);
-  const rounded = units.map(Math.floor);
-  const remainder = 1e3 - rounded.reduce((sum, value) => sum + value, 0);
+  const rounded2 = units.map(Math.floor);
+  const remainder = 1e3 - rounded2.reduce((sum, value) => sum + value, 0);
   const order = units.map((value, index) => ({ index, fraction: value - Math.floor(value) })).sort((a, b) => b.fraction - a.fraction || a.index - b.index);
-  for (const item of order.slice(0, remainder)) rounded[item.index] = (rounded[item.index] ?? 0) + 1;
-  return display.map((item, index) => ({ ...item, percentage: (rounded[index] ?? 0) / 10 }));
+  for (const item of order.slice(0, remainder)) rounded2[item.index] = (rounded2[item.index] ?? 0) + 1;
+  return display.map((item, index) => ({ ...item, percentage: (rounded2[index] ?? 0) / 10 }));
 }
 
 // src/core/profile-response.ts
@@ -1404,6 +1404,61 @@ function renderActivityCity(config, calendar, unit) {
   return `${style}<rect x="24" y="147" width="532" height="92" rx="5" fill="#${border}" opacity=".12"/><g aria-hidden="true">${stars}<path d="M532 153a5 5 0 1 0 4 8a5 5 0 0 1-4-8" fill="#${warm}" opacity=".65"/>${backdrop}</g>${buildings}<path d="M24 226H556" stroke="#${border}"/><path d="M24 232H556" stroke="#${border}" stroke-width=".6" stroke-dasharray="7 11"/>${cars}${empty}`;
 }
 
+// src/core/render-activity-constellation.ts
+var rounded = (value) => Number(value.toFixed(2));
+var noise = (index, channel) => {
+  const value = Math.sin(index * 12.9898 + channel * 78.233) * 43758.5453;
+  return value - Math.floor(value);
+};
+function renderActivityConstellation(config, calendar, unit) {
+  const { accent, border, text } = config.colors;
+  const animated = config.activityMotion === "animated" && calendar.total > 0;
+  const max = Math.max(...calendar.days.map((day) => day.count), 1);
+  const indices = new Map(calendar.days.map((day, index) => [day.date, index]));
+  const stars = [];
+  for (const week of activityWeeks(calendar)) {
+    const active = week.days.filter((day) => day.count > 0);
+    const strongest = active.reduce((best, day) => !best || day.count > best.count ? day : best, void 0);
+    const hubY = 190 + Math.sin(week.index * 0.175 - 0.6) * 16 + Math.sin(week.index * 0.47) * 6;
+    for (const day of active) {
+      const index = indices.get(day.date) ?? 0;
+      const hub = day === strongest;
+      stars.push({
+        ...day,
+        index,
+        week: week.index,
+        hub,
+        x: rounded(hub ? 28 + week.index * 10 : Math.max(28, Math.min(548, 28 + week.index * 10 + (noise(index, 1) - 0.5) * 7))),
+        y: rounded(hub ? hubY : Math.max(154, Math.min(226, hubY + (noise(index, 2) - 0.5) * 28)))
+      });
+    }
+  }
+  const hubs = stars.filter((star) => star.hub);
+  const trace = hubs.map((star, index) => `${index ? "L" : "M"}${star.x} ${star.y}`).join(" ");
+  const length = hubs.reduce((sum, star, index) => {
+    const previous = hubs[index - 1];
+    return previous ? sum + Math.hypot(star.x - previous.x, star.y - previous.y) : sum;
+  }, 0);
+  const keyframes = [];
+  const nodes = stars.map((star) => {
+    const begin = 2.5 + star.index / 364 * 66;
+    if (animated) keyframes.push(`@keyframes gitography-constellation-star-${star.index}{0%,${begin.toFixed(3)}%{opacity:0}${(begin + 4).toFixed(3)}%,86%{opacity:1}95%,100%{opacity:0}}`);
+    const strength = star.count / max;
+    const radius = rounded(0.65 + strength * 0.95);
+    const color = strength >= 0.75 ? config.theme === "github-dark" ? "f2dda4" : "806018" : star.hub ? text : accent;
+    const today = star.index === calendar.days.length - 1;
+    const sparkle = strength >= 0.75 ? `<path d="M${star.x - 2.5} ${star.y}h5M${star.x} ${star.y - 2.5}v5" stroke="#${color}" stroke-width=".45" opacity=".55"/>` : "";
+    return `<g data-date="${star.date}" data-star-count="${star.count}" data-week="${star.week}"${star.hub ? ' data-week-highlight="true"' : ""}${animated ? ` class="gitography-constellation-star" style="animation-name:gitography-constellation-star-${star.index}"` : ""}><title>${escapeSvg(`${star.date}: ${formatCount(star.count)} ${unit}${today ? " (partial day)" : ""}`)}</title><circle cx="${star.x}" cy="${star.y}" r="${radius * 3}" fill="#${accent}" opacity=".08"/>${sparkle}<circle cx="${star.x}" cy="${star.y}" r="${radius}" fill="#${color}" fill-opacity="${rounded(0.4 + strength * 0.6)}"/><circle cx="${star.x}" cy="${star.y}" r=".35" fill="#${text}"/>${today ? `<circle cx="${star.x}" cy="${star.y}" r="${radius + 1.8}" fill="none" stroke="#${accent}" stroke-width=".6"/>` : ""}</g>`;
+  }).join("");
+  const branches = hubs.map((hub) => stars.filter((star) => star.week === hub.week && !star.hub).sort((a, b) => b.count - a.count || a.index - b.index).slice(0, 2).map((star) => `<g${animated ? ` class="gitography-constellation-star" style="animation-name:gitography-constellation-star-${Math.max(star.index, hub.index)}"` : ""}><path d="M${hub.x} ${hub.y}L${star.x} ${star.y}" stroke="#${accent}" stroke-width=".45" opacity=".25"/></g>`).join("")).join("");
+  const route = length ? `<path class="gitography-constellation-trace" d="${trace}" fill="none" stroke="#${accent}" stroke-width=".7" stroke-linejoin="round" opacity=".4" stroke-dasharray="${length}" stroke-dashoffset="0"/>` : "";
+  const light = animated && length ? `<g class="gitography-constellation-light" aria-hidden="true" opacity="0"><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.035;.86;.95;1" dur="22s" repeatCount="indefinite"/><animateMotion path="${trace}" keyPoints="0;0;1;1" keyTimes="0;.03;.73;1" calcMode="linear" dur="22s" repeatCount="indefinite"/><circle r="6" fill="#${accent}" opacity=".1"/><circle r="3" fill="#${accent}" opacity=".3"/><circle r="1.3" fill="#${text}"/></g>` : "";
+  const style = animated ? `<style>${keyframes.join("")}@keyframes gitography-constellation-trace{0%,3%{stroke-dashoffset:${length};opacity:0}4%{opacity:.4}73%,86%{stroke-dashoffset:0;opacity:.4}95%,100%{stroke-dashoffset:0;opacity:0}}.gitography-constellation-star,.gitography-constellation-trace{animation-duration:22s;animation-timing-function:linear;animation-iteration-count:infinite}.gitography-constellation-trace{animation-name:gitography-constellation-trace}@media(prefers-reduced-motion:reduce){.gitography-constellation-star,.gitography-constellation-trace{animation:none!important}.gitography-constellation-light{display:none}}</style>` : "";
+  const dust = calendar.total ? Array.from({ length: 28 }, (_, index) => `<circle cx="${rounded(30 + noise(index, 3) * 518)}" cy="${rounded(152 + noise(index, 4) * 79)}" r=".4" fill="#${text}" opacity=".14"/>`).join("") : "";
+  const empty = calendar.total === 0 ? `<text x="24" y="187" fill="#${text}" font-size="12">No activity in this period</text>` : "";
+  return `${style}<rect x="24" y="147" width="532" height="92" rx="5" fill="#${border}" opacity=".12"/><g aria-hidden="true">${dust}${route}${branches}</g>${nodes}${light}${empty}`;
+}
+
 // src/core/render-calendar.ts
 function renderCalendar(config, snapshot, options = {}) {
   if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "activity" || snapshot.activityDefinition !== (config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity")) throw new Error("Calendar configuration mismatch.");
@@ -1417,7 +1472,8 @@ function renderCalendar(config, snapshot, options = {}) {
   const garden = config.activityStyle === "garden";
   const city = config.activityStyle === "city";
   const weekly = garden || city;
-  const titles = { calendar: "Activity calendar", pulse: "Activity pulse", firefly: "Activity firefly", garden: "Activity garden", city: "Activity city" };
+  const constellation = config.activityStyle === "constellation";
+  const titles = { calendar: "Activity calendar", pulse: "Activity pulse", firefly: "Activity firefly", garden: "Activity garden", city: "Activity city", constellation: "Activity constellation" };
   const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? titles[config.activityStyle] : config.title;
   const nodes = [];
   const label = (x, y, value, size = 12, color = text, weight = 400) => {
@@ -1441,27 +1497,29 @@ function renderCalendar(config, snapshot, options = {}) {
       if (day.date.slice(8) === "01") label(x, 139, months[Number(day.date.slice(5, 7)) - 1] ?? "", 10);
       const opacity = day.count === 0 ? 0.5 : Math.ceil(day.count / max * 4) / 4;
       const today = index === calendar.days.length - 1;
-      if (!weekly) nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
+      if (!weekly && !constellation) nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
     });
     if (config.activityStyle === "pulse") nodes.push(renderActivityPulse(config, cells));
     if (config.activityStyle === "firefly") nodes.push(renderActivityFirefly(config, cells));
     if (garden) nodes.push(renderActivityGarden(config, calendar, unit));
     if (city) nodes.push(renderActivityCity(config, calendar, unit));
+    if (constellation) nodes.push(renderActivityConstellation(config, calendar, unit));
     label(24, 254, `${formatCount(calendar.total)} ${unit} \xB7 365 dates`, 12, text, 600);
     if (garden) label(390, 254, "One plant per active week", 10);
     else if (city) label(375, 254, "One building per active week", 10);
+    else if (constellation) label(395, 254, "One star per active day", 10);
     else {
       label(360, 254, "Less", 10);
       for (let i = 0; i < 5; i++) nodes.push(`<rect x="${389 + i * 12}" y="245" width="8" height="9" rx="2" fill="#${i ? accent : border}" fill-opacity="${i ? i / 4 : 0.5}"/>`);
       label(454, 254, "More", 10);
     }
-  } else label(24, 187, `${garden ? "Garden" : city ? "City" : "Calendar"} unavailable \xB7 incomplete collection`);
+  } else label(24, 187, `${garden ? "Garden" : city ? "City" : constellation ? "Constellation" : "Calendar"} unavailable \xB7 incomplete collection`);
   nodes.push(`<path d="M24 270H556" stroke="#${border}"/>`);
-  label(24, 289, weekly ? "Today is partial \xB7 outlined ground marks the last week" : "Today is partial \xB7 outlined cell", 10);
+  label(24, 289, weekly ? "Today is partial \xB7 outlined ground marks the last week" : constellation ? "Today is partial \xB7 outlined star when active" : "Today is partial \xB7 outlined cell", 10);
   label(24, 307, config.scope === "profile" ? snapshot.visibility === "private-authorized" ? "Authorized profile calendar; repository events are not added." : "Includes anonymous counts already shared on the profile." : "Default-branch commits + PRs and issues opened.", 10);
   const observed = metric.provenance?.observedAt;
   const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
-  const visualDescription = config.activityStyle === "pulse" ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : config.activityStyle === "firefly" ? "One cell per UTC date. A decorative firefly visits active days by week, alternating down and up. Its route is not a chronological replay; cell intensity represents daily activity. " : garden ? "One plant per active Sunday-start week. Plant height and flowers reflect weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Not a daily heatmap. " : city ? "One building per active Sunday-start week. Height reflects weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Windows, background buildings, moon, and cars are decorative. Not a daily heatmap. " : "";
+  const visualDescription = config.activityStyle === "pulse" ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : config.activityStyle === "firefly" ? "One cell per UTC date. A decorative firefly visits active days by week, alternating down and up. Its route is not a chronological replay; cell intensity represents daily activity. " : garden ? "One plant per active Sunday-start week. Plant height and flowers reflect weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Not a daily heatmap. " : city ? "One building per active Sunday-start week. Height reflects weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Windows, background buildings, moon, and cars are decorative. Not a daily heatmap. " : constellation ? "One star per active UTC date. Size and brightness reflect daily activity relative to the busiest day. Lines link weekly highlights, not repository relationships. Star positions, background dust, and traveling light are decorative. " : "";
   label(24, 331, `${privateNote || (options.demo ? "Sample data" : "Gitography")}${observed ? ` \xB7 Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : " \xB7 No complete data"}`, 10, accent, 600);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${visualDescription}${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }

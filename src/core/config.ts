@@ -11,7 +11,7 @@ export const CONFIG_SCHEMA = {
   exclude_languages: { description: 'Languages excluded from byte totals', default: '', limit: 20 },
   period: { description: '365 UTC dates including partial today', default: 'last-year', values: ['last-year'] },
   theme: { description: 'Base color palette', default: 'github-dark', values: ['github-dark', 'github-light'] },
-  activity_style: { description: 'Activity panel appearance', default: 'calendar', values: ['calendar', 'pulse', 'firefly', 'garden', 'city'] },
+  activity_style: { description: 'Activity panel appearance', default: 'calendar', values: ['calendar', 'pulse', 'firefly', 'garden', 'city', 'constellation'] },
   activity_motion: { description: 'Activity animation mode', default: 'animated', values: ['animated', 'static'] },
   bg: { description: 'Background override', default: null },
   text: { description: 'Text override', default: null },

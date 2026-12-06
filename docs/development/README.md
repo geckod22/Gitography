@@ -38,7 +38,7 @@ Credentials and private-data policy are separate from visual configuration. The 
 
 ## Implementation references
 
-Activity rendering supports the default static calendar plus pulse, firefly, garden, and city styles with animated/static modes. All use the same collected calendar, scope, and dimensions; garden and city aggregate dates into Sunday-start weeks. See [activity rendering](RENDERING.md#activity-motion) and [local style generation](CLI.md#activity-styles). New rendering behavior still requires actual GitHub README verification in addition to offline tests.
+Activity rendering supports the default static calendar plus pulse, firefly, garden, city, and constellation styles with animated/static modes. All use the same collected calendar, scope, and dimensions; garden and city aggregate dates into Sunday-start weeks. See [activity rendering](RENDERING.md#activity-motion) and [local style generation](CLI.md#activity-styles). New rendering behavior still requires actual GitHub README verification in addition to offline tests.
 
 Use [AGENTS.md](../../AGENTS.md) for agent instructions and the English project-content policy. Shared option definitions are in [configuration](CONFIGURATION.md), metric semantics in [metric scopes](METRIC_CONTRACT.md), and completeness/timestamps/errors in [the data model](DATA_MODEL.md).
 

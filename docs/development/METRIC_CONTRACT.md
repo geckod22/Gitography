@@ -53,6 +53,8 @@ If pagination, permissions, or API failures prevent complete collection, show an
 
 ## Invariants
 
+Constellation renders each positive daily bucket once as a star, with size and brightness relative to the busiest day. Zero dates have no star; their omission does not change the period or total. Lines join weekly highlights for decoration and do not imply repository relationships. Star positions, background dust, and traveling light are not additional measurements. Today is outlined only when it has a star and is always labeled partial.
+
 Activity appearance does not change the underlying source or totals. Calendar, pulse, and firefly show daily buckets. Garden and City sum those same buckets into Sunday-start weeks, clipping boundary weeks to the existing 365-date period. Weekly totals sum to the original calendar total; zero weeks do not grow plants or measured buildings. Plant height, flowering, and foreground building height are relative to the busiest week, not additional contribution categories. City windows and background scenery are decorative, not extra counts. Weekly views must be labeled as such and retain the partial-today notice.
 
 Keep metric names and meanings consistent between the Action, CLI, result model, and renderers. Tests must reject profile exclusions and verify full repository exclusion, private opt-in, attribution, and no double-counting.
