@@ -15,7 +15,7 @@ The Action uses the same names, values, and defaults as the shared schema in `sr
 | `exclude_languages` | Empty | Exclude supported language names before calculating shares |
 | `period` | `last-year` | Exactly 365 UTC dates, including partial today |
 | `theme` | `github-dark` | Shared dark/light palette |
-| `activity_style` | `calendar` | Calendar or pulse appearance; only affects a requested Activity panel |
+| `activity_style` | `calendar` | Calendar, pulse, or firefly appearance; only affects a requested Activity panel |
 | `activity_motion` | `animated` | Animated or static activity; calendar remains static |
 | `bg`, `text`, `accent`, `border` | From theme | Six hexadecimal digits without `#` |
 | `show` | `stars,commits,prs,issues` | Ordered counters and optional languages/activity sections |

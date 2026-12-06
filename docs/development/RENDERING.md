@@ -22,6 +22,10 @@ The complete 365-date heatmap, date titles, total, today outline, scope, observa
 
 CSS keyframes use fixed renderer-owned names, no dynamic user values. Overlay opacity defaults to zero, so missing CSS animation support leaves the complete static heatmap. A reduced-motion media query hides the overlay and disables animations. There are no scripts, external resources, or filter/gradient IDs to collide with other panels. Actual GitHub image rendering and reduced-motion propagation must be checked remotely; local rendering does not establish them.
 
+`activity_style=firefly` adds a 40-second SMIL animation through `render-activity-firefly.ts`. The route visits positive buckets once, by actual Sunday-aligned column, alternating vertical direction. Segment lengths determine both motion position and visit times, keeping the light and afterglow synchronized. A single positive bucket uses a translated hovering light without a zero-length motion path. The path is not a chronological replay; the accessible description explains this distinction.
+
+Firefly uses local shapes without filters or definition IDs. The full heatmap remains outside the decorative layer, whose opacity/dash-offset attributes provide a still fallback if SMIL is unsupported. Reduced-motion CSS hides the entire layer; static mode omits it. Empty or incomplete data has no decorative motion. Tests cover route coverage and order, timing, partial weeks, sparse/dense histories, scopes, private notices, and composition. SVG image animation and reduced-motion behavior still need actual GitHub verification.
+
 ## Data and output boundaries
 
 Collectors assemble a shared snapshot at a common activity cutoff. Rendering does not fetch GitHub data or grant permissions. Source/visibility validation belongs in the [collectors](COLLECTION.md) and [credential verifier](CREDENTIAL_VERIFICATION.md); output safety belongs in the [Action adapter](ACTION_INTERNALS.md) and [filesystem writer](FILESYSTEM.md).

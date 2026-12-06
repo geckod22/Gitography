@@ -1,6 +1,7 @@
 import type { NormalizedConfig } from './config.ts';
 
 export interface ActivityCell {
+  date: string;
   x: number;
   y: number;
   count: number;

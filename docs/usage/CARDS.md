@@ -60,6 +60,21 @@ Use the same options with `show: stars,commits,languages,activity` to put the an
 
 The wave is decorative; cell intensity represents the daily count. The full calendar remains visible during the animation. Set `activity_motion: static` for a still image. The animation also requests a static presentation when the viewer prefers reduced motion; image viewers can handle this preference differently. A viewer without animation support still receives the full heatmap. Both themes and custom colors apply. `activity_style: calendar` remains the default and is always static.
 
+### Firefly
+
+Use `activity_style: firefly` for a small light that visits active days and leaves a luminous trail:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: activity
+  activity_style: firefly
+  output: assets/activity-firefly.svg
+```
+
+The 40-second animation moves through weeks from left to right, alternating downward and upward visits. The route is decorative, not a chronological replay. Daily intensity and the total keep the same meaning as the regular calendar. Empty periods have no firefly; a single active day has a hovering light. `activity_motion: static` keeps a complete still calendar. Reduced-motion preferences request that the moving layer be hidden, subject to the image viewer's behavior. Both themes, custom colors, standalone cards, and composed cards are supported with the same credentials.
+
 ## Colors and embedding
 
 Choose github-dark or github-light. Override bg, text, accent, and border with six hexadecimal digits without #:

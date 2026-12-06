@@ -44,6 +44,16 @@ The same daily calendar can carry a decorative wave of light. Counts remain visi
 
 See [animated activity setup](../docs/usage/CARDS.md#animated-activity).
 
+## Activity firefly
+
+A small light visits active days and leaves an afterglow. Weeks are visited left to right, alternating downward and upward; the flight is decorative, not a chronological replay. These examples use fictional data.
+
+![Sample activity firefly in the dark theme](firefly-dark.svg)
+
+![Sample activity firefly in the light theme](firefly-light.svg)
+
+Use `activity_style: firefly` or choose a still calendar with `activity_motion: static`. See [firefly setup](../docs/usage/CARDS.md#firefly).
+
 ## Combined sections
 
 Overview, languages, and calendar can also be generated as a single SVG. This fictional example follows the reader's theme:

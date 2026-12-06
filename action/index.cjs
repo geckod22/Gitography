@@ -41,7 +41,7 @@ var CONFIG_SCHEMA = {
   exclude_languages: { description: "Languages excluded from byte totals", default: "", limit: 20 },
   period: { description: "365 UTC dates including partial today", default: "last-year", values: ["last-year"] },
   theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
-  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse"] },
+  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly"] },
   activity_motion: { description: "Activity animation mode", default: "animated", values: ["animated", "static"] },
   bg: { description: "Background override", default: null },
   text: { description: "Text override", default: null },
@@ -655,10 +655,10 @@ async function collectRepositoryActivity(options) {
   const from = Date.parse(options.window.from);
   const to = Date.parse(options.window.to);
   if (!Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new Error("Invalid activity interval.");
-  const add = (kind, id, time) => {
+  const add = (kind, id, time2) => {
     const validId = kind === "commits" ? typeof id === "string" && id.trim().length > 0 : typeof id === "number" && Number.isSafeInteger(id) && id > 0;
-    if (!validId || typeof time !== "string") throw new Error("Malformed activity record.");
-    const instant = Date.parse(time);
+    if (!validId || typeof time2 !== "string") throw new Error("Malformed activity record.");
+    const instant = Date.parse(time2);
     if (!Number.isFinite(instant)) throw new Error("Malformed activity timestamp.");
     if (instant < from || instant > to) return;
     const key = `${kind}:${id}`;
@@ -1270,6 +1270,35 @@ function renderActivityPulse(config, cells) {
   return `<style>@keyframes gitography-pulse-day{0%,18%,100%{opacity:0}2%{opacity:1}6%{opacity:.55}}@keyframes gitography-pulse-beam{0%{transform:translateX(24px);opacity:0}2%{opacity:.7}66.6667%{transform:translateX(554px);opacity:.7}70%,100%{transform:translateX(554px);opacity:0}}.gitography-pulse-day{animation:gitography-pulse-day 12s linear infinite}.gitography-pulse-beam{animation:gitography-pulse-beam 12s linear infinite}@media(prefers-reduced-motion:reduce){.gitography-pulse-motion{display:none}.gitography-pulse-day,.gitography-pulse-beam{animation:none}}</style><g class="gitography-pulse-motion" aria-hidden="true">${flashes}<g class="gitography-pulse-beam" opacity="0">${trail}<path d="M0 147v87" stroke="#${accent}" stroke-width="1"/></g></g>`;
 }
 
+// src/core/render-activity-firefly.ts
+var duration = "40s";
+var time = (value) => value.toFixed(5);
+function renderActivityFirefly(config, cells) {
+  if (config.activityMotion === "static") return "";
+  const active = cells.filter((cell) => cell.count > 0).sort((a, b) => a.x - b.x || (Math.round((a.x - 24) / 10) % 2 ? b.y - a.y : a.y - b.y));
+  const first = active[0];
+  if (!first) return "";
+  let length = 0;
+  const visits = active.map((cell, index) => {
+    const previous = active[index - 1];
+    if (previous) length += Math.hypot(cell.x - previous.x, cell.y - previous.y);
+    return { ...cell, distance: length };
+  });
+  const path = visits.map((cell, index) => `${index ? "L" : "M"}${cell.x + 4} ${cell.y + 4.5}`).join(" ");
+  const { accent, text } = config.colors;
+  const max = Math.max(...active.map((cell) => cell.count), 1);
+  const afterglow = visits.map((cell) => {
+    const arrival = 0.06 + (length ? cell.distance / length : 0) * 0.8;
+    const rest = (0.12 + cell.count / max * 0.35).toFixed(4);
+    const times = `0;${time(arrival - 0.012)};${time(arrival)};${time(arrival + 0.025)};.94;1`;
+    return `<g data-activity-visit="${cell.date}"><rect x="${cell.x - 1}" y="${cell.y - 1}" width="10" height="11" rx="3" fill="#${accent}" opacity="0"><animate attributeName="opacity" values="0;0;.8;.08;.08;0" keyTimes="${times}" dur="${duration}" repeatCount="indefinite"/></rect><rect x="${cell.x + 1}" y="${cell.y + 1}" width="6" height="7" rx="2" fill="#${text}" opacity="0"><animate attributeName="opacity" values="0;0;.85;${rest};${rest};0" keyTimes="${times}" dur="${duration}" repeatCount="indefinite"/></rect></g>`;
+  }).join("");
+  const route = length ? `<path d="${path}" fill="none" stroke="#${accent}" stroke-width=".6" stroke-linejoin="round" opacity=".22" stroke-dasharray="${length}" stroke-dashoffset="${length}"><animate attributeName="stroke-dashoffset" values="${length};${length};0;0;${length}" keyTimes="0;.06;.86;.94;1" dur="${duration}" repeatCount="indefinite"/></path>` : "";
+  const flight = length ? `<animateMotion path="${path}" rotate="auto" keyPoints="0;0;1;1" keyTimes="0;.06;.86;1" calcMode="linear" dur="${duration}" repeatCount="indefinite"/>` : "";
+  const anchor = length ? "" : ` transform="translate(${first.x + 4} ${first.y + 4.5})"`;
+  return `<style>@media(prefers-reduced-motion:reduce){.gitography-firefly-motion{display:none}}</style><g class="gitography-firefly-motion" aria-hidden="true">${afterglow}${route}<g${anchor}><g opacity="0"><animate attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.03;.9;.95;1" dur="${duration}" repeatCount="indefinite"/>${flight}<circle r="10" fill="#${accent}" opacity=".05"/><circle r="7" fill="#${accent}" opacity=".12"/><circle r="4.5" fill="#${accent}" opacity=".24"/><g><animateTransform attributeName="transform" type="scale" values="1 .45;1 1;1 .45" dur=".12s" repeatCount="indefinite"/><ellipse cx="-1.5" cy="-2.4" rx="2.8" ry="1.5" transform="rotate(28)" fill="#${text}" opacity=".7"/><ellipse cx="-1.5" cy="2.4" rx="2.8" ry="1.5" transform="rotate(-28)" fill="#${text}" opacity=".7"/></g><ellipse rx="2.7" ry="1.8" fill="#${accent}"/><circle cx="1.7" r="1.3" fill="#${text}"/></g></g></g>`;
+}
+
 // src/core/render-calendar.ts
 function renderCalendar(config, snapshot, options = {}) {
   if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "activity" || snapshot.activityDefinition !== (config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity")) throw new Error("Calendar configuration mismatch.");
@@ -1280,8 +1309,8 @@ function renderCalendar(config, snapshot, options = {}) {
   const { bg, text, accent, border } = config.colors;
   const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
   const unit = config.scope === "profile" ? "contributions" : "repository events";
-  const pulse = config.activityStyle === "pulse";
-  const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? pulse ? "Activity pulse" : "Activity calendar" : config.title;
+  const titles = { calendar: "Activity calendar", pulse: "Activity pulse", firefly: "Activity firefly" };
+  const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? titles[config.activityStyle] : config.title;
   const nodes = [];
   const label = (x, y, value, size = 12, color = text, weight = 400) => {
     nodes.push(`<text x="${x}" y="${y}" fill="#${color}" font-size="${size}" font-weight="${weight}">${escapeSvg(value)}</text>`);
@@ -1300,13 +1329,14 @@ function renderCalendar(config, snapshot, options = {}) {
       const slot = index + offset;
       const x = 24 + Math.floor(slot / 7) * 10;
       const y = 150 + slot % 7 * 12;
-      cells.push({ x, y, count: day.count });
+      cells.push({ x, y, count: day.count, date: day.date });
       if (day.date.slice(8) === "01") label(x, 139, months[Number(day.date.slice(5, 7)) - 1] ?? "", 10);
       const opacity = day.count === 0 ? 0.5 : Math.ceil(day.count / max * 4) / 4;
       const today = index === calendar.days.length - 1;
       nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
     });
-    if (pulse) nodes.push(renderActivityPulse(config, cells));
+    if (config.activityStyle === "pulse") nodes.push(renderActivityPulse(config, cells));
+    if (config.activityStyle === "firefly") nodes.push(renderActivityFirefly(config, cells));
     label(24, 254, `${formatCount(calendar.total)} ${unit} \xB7 365 dates`, 12, text, 600);
     label(360, 254, "Less", 10);
     for (let i = 0; i < 5; i++) nodes.push(`<rect x="${389 + i * 12}" y="245" width="8" height="9" rx="2" fill="#${i ? accent : border}" fill-opacity="${i ? i / 4 : 0.5}"/>`);
@@ -1317,8 +1347,9 @@ function renderCalendar(config, snapshot, options = {}) {
   label(24, 307, config.scope === "profile" ? snapshot.visibility === "private-authorized" ? "Authorized profile calendar; repository events are not added." : "Includes anonymous counts already shared on the profile." : "Default-branch commits + PRs and issues opened.", 10);
   const observed = metric.provenance?.observedAt;
   const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
+  const visualDescription = config.activityStyle === "pulse" ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : config.activityStyle === "firefly" ? "One cell per UTC date. A decorative firefly visits active days by week, alternating down and up. Its route is not a chronological replay; cell intensity represents daily activity. " : "";
   label(24, 331, `${privateNote || (options.demo ? "Sample data" : "Gitography")}${observed ? ` \xB7 Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : " \xB7 No complete data"}`, 10, accent, 600);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${pulse ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : ""}${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${visualDescription}${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
 // src/core/render-card.ts

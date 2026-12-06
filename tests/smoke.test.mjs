@@ -21,14 +21,14 @@ test('the CLI rejects unimplemented options', () => {
   assert.match(result.stderr, /Unknown option/);
 });
 
-test('the bundled CLI accepts pulse configuration and exports animated and static activity', () => {
+test('the bundled CLI accepts animated styles and exports animated and static activity', () => {
   const directory = mkdtempSync(join(tmpdir(), 'gitography-pulse-'));
   try {
-    for (const motion of ['animated', 'static']) {
-      const output = join(directory, `${motion}.svg`);
-      execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=activity', '--activity_style=pulse', `--activity_motion=${motion}`, `--output=${output}`]);
+    for (const style of ['pulse', 'firefly']) for (const motion of ['animated', 'static']) {
+      const output = join(directory, `${style}-${motion}.svg`);
+      execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=activity', `--activity_style=${style}`, `--activity_motion=${motion}`, `--output=${output}`]);
       const svg = readFileSync(output, 'utf8');
-      assert.match(svg, /Activity pulse/);
+      assert.match(svg, new RegExp(`Activity ${style}`));
       assert.equal(svg.includes('<style>'), motion === 'animated');
       assert.equal([...svg.matchAll(/data-date=/g)].length, 365);
     }
