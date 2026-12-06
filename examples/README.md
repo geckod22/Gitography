@@ -64,6 +64,16 @@ Each active Sunday-start week grows a plant. Height and flowers reflect weekly t
 
 Use `activity_style: garden`, or add `activity_motion: static` for a fully grown still garden. See [garden setup](../docs/usage/CARDS.md#garden).
 
+## Activity city
+
+Each active Sunday-start week builds part of a skyline. Building height reflects the weekly total relative to the busiest week; windows, background buildings, moon, and cars are decorative. These examples use fictional data and show weekly totals, not a daily heatmap.
+
+![Sample activity city in the dark theme](city-dark.svg)
+
+![Sample activity city in the light theme](city-light.svg)
+
+Use `activity_style: city`, or add `activity_motion: static` for a complete still skyline. See [city setup](../docs/usage/CARDS.md#city).
+
 ## Combined sections
 
 Overview, languages, and calendar can also be generated as a single SVG. This fictional example follows the reader's theme:

@@ -21,9 +21,10 @@ node src/node/cli.ts --demo --username=example --show=activity --activity_style=
 node src/node/cli.ts --demo --username=example --show=activity --activity_style=pulse --activity_motion=static --theme=github-light --output=.cache/activity-pulse-static.svg
 node src/node/cli.ts --demo --username=example --show=activity --activity_style=firefly --output=.cache/activity-firefly.svg
 node src/node/cli.ts --demo --username=example --show=activity --activity_style=garden --output=.cache/activity-garden.svg
+node src/node/cli.ts --demo --username=example --show=activity --activity_style=city --output=.cache/activity-city.svg
 ```
 
-The same options work with live collection and composed cards. `activity_style` accepts `calendar` (default), `pulse`, `firefly`, or `garden`; `activity_motion` accepts `animated` (default) or `static`. Selecting a style does not add Activity to `show`. See [rendering](RENDERING.md#activity-motion) for static fallbacks and browser validation limits.
+The same options work with live collection and composed cards. `activity_style` accepts `calendar` (default), `pulse`, `firefly`, `garden`, or `city`; `activity_motion` accepts `animated` (default) or `static`. Selecting a style does not add Activity to `show`. See [rendering](RENDERING.md#activity-motion) for static fallbacks and browser validation limits.
 
 ## Live public repositories
 

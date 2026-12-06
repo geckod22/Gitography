@@ -31,7 +31,7 @@ inputs:
     description: Background override as six hexadecimal digits without a hash prefix. Blank uses the theme.
     required: false
   activity_style:
-    description: Activity panel appearance, chosen from calendar, pulse, firefly, or garden. Requires activity in show.
+    description: Activity panel appearance, chosen from calendar, pulse, firefly, garden, or city. Requires activity in show.
     required: false
     default: calendar
   activity_motion:

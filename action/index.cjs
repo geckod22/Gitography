@@ -41,7 +41,7 @@ var CONFIG_SCHEMA = {
   exclude_languages: { description: "Languages excluded from byte totals", default: "", limit: 20 },
   period: { description: "365 UTC dates including partial today", default: "last-year", values: ["last-year"] },
   theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
-  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly", "garden"] },
+  activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly", "garden", "city"] },
   activity_motion: { description: "Activity animation mode", default: "animated", values: ["animated", "static"] },
   bg: { description: "Background override", default: null },
   text: { description: "Text override", default: null },
@@ -1360,6 +1360,50 @@ function renderActivityGarden(config, calendar, unit) {
   return `${style}<path d="M24 236H556" stroke="#${border}"/>${plants}${empty}`;
 }
 
+// src/core/render-activity-city.ts
+function renderActivityCity(config, calendar, unit) {
+  const weeks = activityWeeks(calendar);
+  const max = Math.max(...weeks.map((week) => week.total), 1);
+  const animated = config.activityMotion === "animated" && calendar.total > 0;
+  const dark = config.theme === "github-dark";
+  const { accent, border, text } = config.colors;
+  const building = dark ? "354052" : "bdc8d6";
+  const warm = dark ? "f5cb83" : "80580e";
+  const keyframes = [];
+  const buildings = weeks.map((week) => {
+    const from = week.days[0]?.date ?? "";
+    const to = week.days.at(-1)?.date ?? "";
+    const last = week === weeks.at(-1);
+    const marker = last ? `<rect x="-.5" y="1" width="8.5" height="2.5" rx="1" fill="none" stroke="#${accent}" stroke-width=".6"/>` : "";
+    const title = `${from} \u2013 ${to}: ${formatCount(week.total)} ${unit}${last ? " (includes partial today)" : ""}`;
+    const wrapper = `<g data-week-start="${from}" data-week-end="${to}" data-week-total="${week.total}" transform="translate(${24 + week.index * 10} 222)"><title>${escapeSvg(title)}</title>${marker}`;
+    if (!week.total) return `${wrapper}</g>`;
+    const height = 14 + week.total / max * 50;
+    const rows = Math.max(2, Math.floor((height - 5) / 6));
+    const begin = 2.5 + week.index / 52 * 56;
+    if (animated) keyframes.push(`@keyframes gitography-city-rise-${week.index}{0%,${begin.toFixed(3)}%{transform:scale(1,.015)}${(begin + 8).toFixed(3)}%,86%{transform:scale(1,1)}98%,100%{transform:scale(1,.015)}}`);
+    const windows = Array.from({ length: rows * 2 }, (_, index) => {
+      const row = Math.floor(index / 2);
+      const day = week.days[row % week.days.length];
+      const lit = day && day.count > 0 && (index * 7 + week.index * 11) % 10 < 3 + Math.min(day.count, 7);
+      const on = Math.min(82, begin + 7 + row / rows * 9 + index % 2 * 1.4);
+      if (animated && lit) keyframes.push(`@keyframes gitography-city-window-${week.index}-${index}{0%,${on.toFixed(3)}%{opacity:.12}${(on + 2.5).toFixed(3)}%,86%{opacity:1}98%,100%{opacity:.12}}`);
+      return `<rect x="${index % 2 ? 4.6 : 1.5}" y="${-height + 4 + row * 6}" width="1.4" height="2.2" rx=".3" fill="#${lit ? week.index % 6 === 0 ? accent : warm : border}" opacity="${lit ? 1 : 0.65}"${animated && lit ? ` class="gitography-city-window" style="animation-name:gitography-city-window-${week.index}-${index}"` : ""}/>`;
+    }).join("");
+    const roof = week.index % 7 === 0 ? `<path d="M2 ${-height}v-4h3.5v4" fill="#${building}"/><path d="M3.75 ${-height - 4}v-5" stroke="#${text}" stroke-width=".5"/><circle cx="3.75" cy="${-height - 9}" r=".65" fill="#${accent}"/>` : week.index % 4 === 0 ? `<path d="M0 ${-height}l3.75-4 3.75 4" fill="#${building}"/>` : "";
+    return `${wrapper}<g data-building-height="${height}"${animated ? ` class="gitography-city-building" style="animation-name:gitography-city-rise-${week.index}"` : ""}><rect y="${-height}" width="7.5" height="${height}" rx=".6" fill="#${building}" stroke="#${text}" stroke-opacity=".35" stroke-width=".4"/>${roof}${windows}</g></g>`;
+  }).join("");
+  const stars = Array.from({ length: 20 }, (_, index) => `<circle cx="${38 + index * 79 % 493}" cy="${153 + index * 17 % 35}" r=".45" fill="#${text}" opacity=".18"/>`).join("");
+  const backdrop = calendar.total ? Array.from({ length: 23 }, (_, index) => {
+    const height = 8 + index * 13 % 22;
+    return `<rect x="${26 + index * 23}" y="${222 - height}" width="19" height="${height}" fill="#${border}" opacity=".23"/>`;
+  }).join("") : "";
+  const cars = calendar.total ? `<g aria-hidden="true"><g transform="translate(100 0)"><g${animated ? ' class="gitography-city-car-forward"' : ""}><rect y="228" width="7" height="2.2" rx="1" fill="#${text}"/><circle cx="7" cy="229" r=".7" fill="#${warm}"/></g></g><g transform="translate(440 0)"><g${animated ? ' class="gitography-city-car-backward"' : ""}><rect y="234" width="7" height="2.2" rx="1" fill="#${accent}"/><circle cy="235" r=".7" fill="#${warm}"/></g></g></g>` : "";
+  const style = animated ? `<style>${keyframes.join("")}.gitography-city-building,.gitography-city-window{animation-duration:20s;animation-timing-function:linear;animation-iteration-count:infinite;transform-origin:0 0}@keyframes gitography-city-car-forward{from{transform:translateX(-70px)}to{transform:translateX(440px)}}@keyframes gitography-city-car-backward{from{transform:translateX(100px)}to{transform:translateX(-410px)}}.gitography-city-car-forward{animation:gitography-city-car-forward 14s linear infinite}.gitography-city-car-backward{animation:gitography-city-car-backward 19s linear infinite}@media(prefers-reduced-motion:reduce){.gitography-city-building,.gitography-city-window,.gitography-city-car-forward,.gitography-city-car-backward{animation:none!important}}</style>` : "";
+  const empty = calendar.total === 0 ? `<text x="24" y="187" fill="#${text}" font-size="12">No activity in this period</text>` : "";
+  return `${style}<rect x="24" y="147" width="532" height="92" rx="5" fill="#${border}" opacity=".12"/><g aria-hidden="true">${stars}<path d="M532 153a5 5 0 1 0 4 8a5 5 0 0 1-4-8" fill="#${warm}" opacity=".65"/>${backdrop}</g>${buildings}<path d="M24 226H556" stroke="#${border}"/><path d="M24 232H556" stroke="#${border}" stroke-width=".6" stroke-dasharray="7 11"/>${cars}${empty}`;
+}
+
 // src/core/render-calendar.ts
 function renderCalendar(config, snapshot, options = {}) {
   if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "activity" || snapshot.activityDefinition !== (config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity")) throw new Error("Calendar configuration mismatch.");
@@ -1371,7 +1415,9 @@ function renderCalendar(config, snapshot, options = {}) {
   const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
   const unit = config.scope === "profile" ? "contributions" : "repository events";
   const garden = config.activityStyle === "garden";
-  const titles = { calendar: "Activity calendar", pulse: "Activity pulse", firefly: "Activity firefly", garden: "Activity garden" };
+  const city = config.activityStyle === "city";
+  const weekly = garden || city;
+  const titles = { calendar: "Activity calendar", pulse: "Activity pulse", firefly: "Activity firefly", garden: "Activity garden", city: "Activity city" };
   const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? titles[config.activityStyle] : config.title;
   const nodes = [];
   const label = (x, y, value, size = 12, color = text, weight = 400) => {
@@ -1395,25 +1441,27 @@ function renderCalendar(config, snapshot, options = {}) {
       if (day.date.slice(8) === "01") label(x, 139, months[Number(day.date.slice(5, 7)) - 1] ?? "", 10);
       const opacity = day.count === 0 ? 0.5 : Math.ceil(day.count / max * 4) / 4;
       const today = index === calendar.days.length - 1;
-      if (!garden) nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
+      if (!weekly) nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
     });
     if (config.activityStyle === "pulse") nodes.push(renderActivityPulse(config, cells));
     if (config.activityStyle === "firefly") nodes.push(renderActivityFirefly(config, cells));
     if (garden) nodes.push(renderActivityGarden(config, calendar, unit));
+    if (city) nodes.push(renderActivityCity(config, calendar, unit));
     label(24, 254, `${formatCount(calendar.total)} ${unit} \xB7 365 dates`, 12, text, 600);
     if (garden) label(390, 254, "One plant per active week", 10);
+    else if (city) label(375, 254, "One building per active week", 10);
     else {
       label(360, 254, "Less", 10);
       for (let i = 0; i < 5; i++) nodes.push(`<rect x="${389 + i * 12}" y="245" width="8" height="9" rx="2" fill="#${i ? accent : border}" fill-opacity="${i ? i / 4 : 0.5}"/>`);
       label(454, 254, "More", 10);
     }
-  } else label(24, 187, `${garden ? "Garden" : "Calendar"} unavailable \xB7 incomplete collection`);
+  } else label(24, 187, `${garden ? "Garden" : city ? "City" : "Calendar"} unavailable \xB7 incomplete collection`);
   nodes.push(`<path d="M24 270H556" stroke="#${border}"/>`);
-  label(24, 289, garden ? "Today is partial \xB7 outlined ground marks the last week" : "Today is partial \xB7 outlined cell", 10);
+  label(24, 289, weekly ? "Today is partial \xB7 outlined ground marks the last week" : "Today is partial \xB7 outlined cell", 10);
   label(24, 307, config.scope === "profile" ? snapshot.visibility === "private-authorized" ? "Authorized profile calendar; repository events are not added." : "Includes anonymous counts already shared on the profile." : "Default-branch commits + PRs and issues opened.", 10);
   const observed = metric.provenance?.observedAt;
   const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
-  const visualDescription = config.activityStyle === "pulse" ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : config.activityStyle === "firefly" ? "One cell per UTC date. A decorative firefly visits active days by week, alternating down and up. Its route is not a chronological replay; cell intensity represents daily activity. " : garden ? "One plant per active Sunday-start week. Plant height and flowers reflect weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Not a daily heatmap. " : "";
+  const visualDescription = config.activityStyle === "pulse" ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : config.activityStyle === "firefly" ? "One cell per UTC date. A decorative firefly visits active days by week, alternating down and up. Its route is not a chronological replay; cell intensity represents daily activity. " : garden ? "One plant per active Sunday-start week. Plant height and flowers reflect weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Not a daily heatmap. " : city ? "One building per active Sunday-start week. Height reflects weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Windows, background buildings, moon, and cars are decorative. Not a daily heatmap. " : "";
   label(24, 331, `${privateNote || (options.demo ? "Sample data" : "Gitography")}${observed ? ` \xB7 Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : " \xB7 No complete data"}`, 10, accent, 600);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${visualDescription}${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }

@@ -14,7 +14,7 @@ Add the Action to a workflow using the [complete setup example](../../README.md#
 | period | last-year | Activity covers 365 UTC dates including partial today; no other period is supported |
 | show | stars,commits,prs,issues | Choose and order stars, commits, prs, issues, languages, activity |
 | theme | github-dark | github-dark or github-light |
-| activity_style | calendar | Activity appearance: calendar, pulse, firefly, or garden; include activity in show |
+| activity_style | calendar | Activity appearance: calendar, pulse, firefly, garden, or city; include activity in show |
 | activity_motion | animated | animated or static; the default calendar always stays static |
 | bg, text, accent, border | From theme | Optional six-digit hexadecimal colors without # |
 | title | GitHub profile or Selected repositories | Optional plain-text heading of up to 80 Unicode characters |

@@ -53,6 +53,6 @@ If pagination, permissions, or API failures prevent complete collection, show an
 
 ## Invariants
 
-Activity appearance does not change the underlying source or totals. Calendar, pulse, and firefly show daily buckets. Garden sums those same buckets into Sunday-start weeks, clipping boundary weeks to the existing 365-date period. Weekly totals sum to the original calendar total; zero weeks do not grow plants. Plant height and flowering are relative to the busiest week, not additional contribution categories. Weekly views must be labeled as such and retain the partial-today notice.
+Activity appearance does not change the underlying source or totals. Calendar, pulse, and firefly show daily buckets. Garden and City sum those same buckets into Sunday-start weeks, clipping boundary weeks to the existing 365-date period. Weekly totals sum to the original calendar total; zero weeks do not grow plants or measured buildings. Plant height, flowering, and foreground building height are relative to the busiest week, not additional contribution categories. City windows and background scenery are decorative, not extra counts. Weekly views must be labeled as such and retain the partial-today notice.
 
 Keep metric names and meanings consistent between the Action, CLI, result model, and renderers. Tests must reject profile exclusions and verify full repository exclusion, private opt-in, attribution, and no double-counting.

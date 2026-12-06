@@ -30,6 +30,10 @@ Firefly uses local shapes without filters or definition IDs. The full heatmap re
 
 The garden uses bounded local shapes and an 18-second CSS growth/flowering loop, with deterministic renderer-owned keyframe names. Default geometry is fully grown, so static mode, unsupported CSS, and reduced-motion overrides preserve the complete garden. Static mode omits animation styles. Green foliage adapts to the theme; flowers use accent/text and a theme-specific warm highlight. Empty or incomplete data has no animation. Dimensions and composition remain unchanged. Actual GitHub image behavior still requires remote verification.
 
+`activity_style=city` reuses `activity-weeks.ts` and renders one foreground building per positive week through `render-activity-city.ts`. Height is bounded and relative to the busiest weekly total; tooltips, boundary clipping, total preservation, and the partial-today ground marker follow the weekly contract. Windows reflect a deterministic decorative pattern inspired by the week's daily activity, not one contribution per window. Background buildings, stars, moon, and cars are explicitly decorative.
+
+Buildings and windows use a 20-second CSS loop with renderer-owned keyframe names; two decorative cars move within the plot. Default geometry is fully built with lit windows and parked cars, so unsupported CSS and reduced-motion overrides retain a complete static skyline. Static mode omits animation styles. Zero activity has no measured buildings, background buildings, cars, or animation; incomplete activity has no skyline. Theme-aware building/window colors and the custom accent apply without definition IDs, filters, external resources, or API changes.
+
 ## Data and output boundaries
 
 Collectors assemble a shared snapshot at a common activity cutoff. Rendering does not fetch GitHub data or grant permissions. Source/visibility validation belongs in the [collectors](COLLECTION.md) and [credential verifier](CREDENTIAL_VERIFICATION.md); output safety belongs in the [Action adapter](ACTION_INTERNALS.md) and [filesystem writer](FILESYSTEM.md).

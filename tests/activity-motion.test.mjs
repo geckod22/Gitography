@@ -83,7 +83,7 @@ test('pulse composes in requested order without duplicate IDs or changed panel d
 
 test('visual style and motion cannot trigger additional GitHub collection', async () => {
   const histories = [];
-  for (const style of ['calendar', 'pulse', 'firefly', 'garden']) for (const motion of ['animated', 'static']) {
+  for (const style of ['calendar', 'pulse', 'firefly', 'garden', 'city']) for (const motion of ['animated', 'static']) {
     const config = pulse({ scope: 'repositories', repositories: 'example/app', activity_style: style, activity_motion: motion });
     const calls = [];
     const snapshot = await collectCard(config, { now, transport: async url => {

@@ -92,6 +92,23 @@ The garden grows in an 18-second loop. Weeks start on Sunday; the first and last
 
 The garden is a weekly view, not a daily heatmap. Its total, scope, credentials, and private-data rules are unchanged. Use `activity_motion: static` for a fully grown still garden. Reduced-motion preferences also request a fully grown garden, subject to the image viewer's behavior. Both themes and composed cards are supported; foliage stays green while theme and accent colors affect flowers and card details.
 
+### City
+
+Use `activity_style: city` to build a skyline from weekly activity:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: activity
+  activity_style: city
+  output: assets/activity-city.svg
+```
+
+Each active Sunday-start week gets one building, whose height reflects its total relative to the busiest week. Boundary weeks include only dates within the 365-date period; zero weeks have no measured building. Tooltips show weekly ranges and counts, and the outlined ground marker identifies the week containing partial today. This is a weekly view, not a daily heatmap.
+
+Buildings rise and windows light up in a 20-second loop. Windows are decorative and inspired by daily activity; they do not count individual contributions. Background buildings, stars, the moon, and passing cars are also decorative. Use `activity_motion: static` for a complete still skyline. Reduced-motion preferences also request a complete still skyline, subject to the image viewer's behavior. Both themes, custom accent colors, and composed cards are supported, using the same scope, totals, and credentials as the regular calendar.
+
 ## Colors and embedding
 
 Choose github-dark or github-light. Override bg, text, accent, and border with six hexadecimal digits without #:
