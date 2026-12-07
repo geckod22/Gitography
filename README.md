@@ -6,8 +6,6 @@ Gitography generates customizable SVG cards for GitHub profile and project READM
 
 The **GitHub Action** updates cards on a schedule and saves them directly in your repository. Your README displays the generated SVG files.
 
-Choose `activity_style: pulse` for a wave of light, `firefly` for a light visiting active days, `garden` for weekly plants, `city` for a weekly skyline, or `constellation` for a sky of active days, with `activity` in `show`. Set `activity_motion: static` for a still image. The regular calendar remains the default. See [activity appearance](docs/usage/CARDS.md#animated-activity).
-
 ## Preview
 
 These examples use **fictional sample data**, not live statistics.
@@ -18,9 +16,15 @@ These examples use **fictional sample data**, not live statistics.
   <img alt="Sample Gitography statistics, languages, and activity calendar" src="examples/composed-light.svg" width="580">
 </picture>
 
-![Sample Gitography languages card in the dark theme](examples/languages-dark.svg)
+The activity calendar can also be animated. Here is **Constellation**, where active days become stars:
 
-See the [examples gallery](examples/README.md) for individual cards, both themes, and theme-aware embedding.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="examples/constellation-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="examples/constellation-light.svg">
+  <img alt="Sample animated Gitography constellation with stars representing active days" src="examples/constellation-light.svg" width="580">
+</picture>
+
+Other animations include **Pulse**, **Firefly**, **Garden**, and **City**. Explore all five styles, individual cards, and both themes in the [examples gallery](examples/README.md). See [activity appearance](docs/usage/CARDS.md#animated-activity) to choose a style or use a static version.
 
 ## Use the GitHub Action
 
