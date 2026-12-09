@@ -25,8 +25,8 @@ export async function collectCard(config: NormalizedConfig, options: CardCollect
     prs: unavailableMetric(['not-requested']), issues: unavailableMetric(['not-requested']),
     languages: unavailableMetric(['not-requested']), activity: unavailableMetric(['not-requested']),
   };
-  const overview = config.show.filter(key => key !== 'languages' && key !== 'activity');
-  const activity = config.show.includes('activity');
+  const overview = config.show.filter(key => key !== 'languages' && key !== 'activity' && key !== 'streaks');
+  const activity = config.show.includes('activity') || config.show.includes('streaks');
   if (!options.demo && config.scope === 'profile' && (overview.some(key => key !== 'stars') || activity) && (!options.token || options.publicOnlyConfirmed !== true)) {
     throw new Error('Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.');
   }
@@ -45,8 +45,9 @@ export async function collectCard(config: NormalizedConfig, options: CardCollect
     metrics.languages = snapshot.metrics.languages;
   }
   if (activity) {
-    const snapshot = repositoryCalendar ?? await collectCalendar({ ...config, show: ['activity'] }, shared);
+    const snapshot = repositoryCalendar ?? await collectCalendar({ ...config, show: config.show.filter(key => key === 'activity' || key === 'streaks') }, shared);
     metrics.activity = snapshot.metrics.activity;
+    if (snapshot.metrics.activityHistory) metrics.activityHistory = snapshot.metrics.activityHistory;
   }
   const snapshot = createDataSnapshot(config, {
     scope: config.scope, visibility: 'public', cache: 'public', anonymousProfileCounts: config.scope === 'profile',

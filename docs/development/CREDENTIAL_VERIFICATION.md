@@ -19,6 +19,8 @@ Prefer a classic token with **no scopes** for public profile activity. `public_r
 
 ## What the verifier proves
 
+`streak_period=all-time` uses the existing profile authorization path and the same credential for all historical GraphQL requests. It does not broaden permissions, enable private collection, or accept fine-grained profile credentials. Public verification occurs before history collection; private history still requires same-user profile-reading access. No all-time selected-repository path is implemented.
+
 Token format identifies the supported credential family; it does not authorize access by itself. Identity and scopes are obtained from GitHub using the actual credential. Missing scope headers are not treated as empty scope lists. Fine-grained and installation tokens are deliberately not accepted for automatic **profile aggregate** verification because this verifier cannot establish their complete public/private profile capability from classic OAuth scope headers. This is a limit of the verifier, not a claim that GitHub cannot serve profile queries with those tokens. The local public CLI retains its separate trusted operator declaration.
 
 A token containing `read:user`, `user`, `repo`, or any unrecognized scope is rejected for public profile activity. In private profile mode the authenticated login must match the target user. `read:user` does not prove private repository enumeration/code access; `repo` does not substitute for `read:user` when private activity is requested. Unsupported combinations fail before their data is collected, without anonymous fallback or fabricated zero values.

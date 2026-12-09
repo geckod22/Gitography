@@ -84,6 +84,22 @@ One star represents one active UTC date. Size and brightness reflect daily activ
 
 Use `activity_style: constellation`, or add `activity_motion: static` for the complete still sky. See [constellation setup](../docs/usage/CARDS.md#constellation).
 
+## Streaks
+
+Streaks have a separate panel and date range. These annual examples use fictional data and are not lifetime records:
+
+![Sample annual streaks in the dark theme](streaks-dark.svg)
+
+![Sample annual streaks in the light theme](streaks-light.svg)
+
+Use `show: streaks` for these cards. Add `streak_period: all-time` in profile scope for accessible profile history, with its own heading and range:
+
+![Sample profile-history streaks in the dark theme](streaks-history-dark.svg)
+
+![Sample profile-history streaks in the light theme](streaks-history-light.svg)
+
+Use `show: activity,streaks` to compose an annual calendar/animation and a distinct streak card in one SVG. See [active days and streaks](../docs/usage/CARDS.md#active-days-and-streaks) for period rules and [profile history](../docs/usage/CARDS.md#profile-history) for historical collection.
+
 ## Combined sections
 
 Overview, languages, and calendar can also be generated as a single SVG. This fictional example follows the reader's theme:

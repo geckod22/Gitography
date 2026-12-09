@@ -4,7 +4,7 @@ The renderers in src/core/ produce self-contained SVGs. renderCard groups consec
 
 ## Layout
 
-Panels have a fixed width of 580 pixels and vertical gaps of 12 pixels. Overview panels are 276 pixels tall; calendars are 350 pixels. Language height depends on displayed rows, up to 452 pixels. The largest six-section composition is currently 580 by 1678 pixels. A single section retains standalone output. Narrow embedding scales the SVG rather than reflowing its contents.
+Panels have a fixed width of 580 pixels and vertical gaps of 12 pixels. Overview panels are 276 pixels tall; calendars are 350 pixels. Language height depends on displayed rows, up to 452 pixels. The largest seven-section composition is 580 by 2254 pixels; Streaks panels are 276 pixels tall. A single section retains standalone output. Narrow embedding scales the SVG rather than reflowing its contents.
 
 The outer SVG combines panel descriptions. Nested title/description identifiers are rewritten to remain unique. Titles can be visually shortened while accessible metadata preserves their full text. Numeric formatting uses a shared fixed-locale formatter.
 
@@ -38,7 +38,17 @@ Buildings and windows use a 20-second CSS loop with renderer-owned keyframe name
 
 Stars/branches and the trace use a 22-second CSS reveal loop; a SMIL light follows the highlight path. A single active week has no traveling light. Static mode omits animation styles and SMIL. Default geometry and reduced-motion overrides show the full constellation, with the traveling light hidden. Empty/incomplete data has no animation or fabricated stars. No filters, definition IDs, external resources, or API changes are introduced. Tests cover daily count preservation, weekly highlight selection, deterministic bounds, all starting weekday offsets, sparse/dense histories, scopes/themes, private notices, and composition. Actual GitHub behavior still needs remote verification.
 
+## Streaks panel
+
+`show=streaks` selects `render-streaks.ts`, a standalone 580 × 276 SVG with its own heading, date range, scope, observation information and private-data notices. It is an independent composition boundary like languages and activity. Activity remains 580 × 350 with no streak counters. Seven interleaved sections can produce a maximum 580 × 2254 composition; default overview-only and existing six-section output remain unchanged.
+
+`activity-stats.ts` derives annual active days and current/longest streaks from a validated daily calendar. The Streaks panel reads that shared calendar or, with `streak_period=all-time`, a complete optional `metrics.activityHistory` result. Annual and historical ranges are explicit; the historical heading includes covered years. Missing history never falls back to annual records. Current streaks can end yesterday while today is empty and partial.
+
+Collectors request the annual source once when either Activity or Streaks is selected, including streak-only output. Historical source is collected once when the Streaks panel requests it. No separate `metrics.streaks` value is stored: snapshot completeness maps the panel to its annual or historical source. Styles and motion settings affect Activity only.
+
 ## Data and output boundaries
+
+With `streak_period=all-time`, the Streaks renderer reads a complete optional `metrics.activityHistory` result, containing aggregate values and its own from/to range. Historical source data is collected by `profile-history.ts` through the public profile collector or verified private Action path. Missing historical results display unavailable marks rather than annual values. Both streak periods use the same dedicated 276-pixel panel; the Activity visualization remains annual and its motion settings do not affect Streaks.
 
 Collectors assemble a shared snapshot at a common activity cutoff. Rendering does not fetch GitHub data or grant permissions. Source/visibility validation belongs in the [collectors](COLLECTION.md) and [credential verifier](CREDENTIAL_VERIFICATION.md); output safety belongs in the [Action adapter](ACTION_INTERNALS.md) and [filesystem writer](FILESYSTEM.md).
 

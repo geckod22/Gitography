@@ -34,6 +34,10 @@ inputs:
     description: Activity panel appearance, chosen from calendar, pulse, firefly, garden, city, or constellation. Requires activity in show.
     required: false
     default: calendar
+  streak_period:
+    description: Streaks panel period, last-year or all-time. All-time requires profile scope and streaks in show; the Activity visualization remains annual.
+    required: false
+    default: last-year
   activity_motion:
     description: Activity animation mode, either animated or static. Does not animate the default calendar.
     required: false
@@ -48,7 +52,7 @@ inputs:
     description: Border override as six hexadecimal digits without a hash prefix. Blank uses the theme.
     required: false
   show:
-    description: Ordered comma-separated metrics or sections, chosen from stars, commits, prs, issues, languages, activity.
+    description: Ordered comma-separated metrics or sections, chosen from stars, commits, prs, issues, languages, activity, streaks.
     required: false
     default: stars,commits,prs,issues
   title:

@@ -2,7 +2,7 @@
 
 Your GitHub activity, beautifully visualized.
 
-Gitography generates customizable SVG cards for GitHub profile and project READMEs. Combine statistics, repository languages, and an activity calendar in a single image, or display them separately. Choose a light or dark theme, customize colors, and select the sections you want to show.
+Gitography generates customizable SVG cards for GitHub profile and project READMEs. Combine statistics, repository languages, an activity calendar, and streaks in a single image, or display them separately. Choose a light or dark theme, customize colors, and select the sections you want to show.
 
 The **GitHub Action** updates cards on a schedule and saves them directly in your repository. Your README displays the generated SVG files.
 
@@ -120,7 +120,8 @@ For a GitHub profile README, place the workflow and image in your `YOUR_USERNAME
 
 | Input | Example | Purpose |
 |---|---|---|
-| `show` | `stars,commits,prs,issues,languages,activity` | Select and order metrics and sections |
+| `show` | `stars,commits,prs,issues,languages,activity,streaks` | Select and order metrics and independent panels |
+| `streak_period` | `all-time` | Use accessible profile history for the streak summary while keeping the visualization annual |
 | `theme` | `github-light` | Choose `github-light` or `github-dark` |
 | `title` | `My GitHub activity` | Set a plain-text heading |
 | `accent` | `58a6ff` | Override a color with six hexadecimal digits, without `#` |
@@ -128,6 +129,8 @@ For a GitHub profile README, place the workflow and image in your `YOUR_USERNAME
 | `output` | `assets/gitography.svg` | Choose a path inside the checked-out repository |
 
 See the [Action input reference](docs/usage/ACTION.md), [shared configuration](docs/usage/ACTION.md), and [composition guide](docs/usage/CARDS.md) for defaults, limits, and other color options. Generate two files with different themes to use the theme-aware embedding shown in the [gallery](examples/README.md).
+
+Streaks have their own panel and date range. Use `show: activity,streaks` for an annual calendar or animation followed by a streak card, or `show: streaks` for a standalone card. Set `streak_period: all-time` in profile scope for historical streaks with an explicit **Profile history** heading; the Activity panel stays annual. See [streak options](docs/usage/CARDS.md#active-days-and-streaks).
 
 ### Use selected repositories instead
 

@@ -10,6 +10,7 @@ test('profile defaults are explicit, independent, and contain no credentials', (
   assert.equal(first.timezone, 'UTC');
   assert.equal(first.activityStyle, 'calendar');
   assert.equal(first.activityMotion, 'animated');
+  assert.equal(first.streakPeriod, 'last-year');
   assert.deepEqual(first.show, ['stars', 'commits', 'prs', 'issues']);
   first.colors.bg = '123456';
   first.show.push('activity');
@@ -45,6 +46,9 @@ const invalid = [
   { username: 42 }, { theme: null },
   { activity_style: 'unknown' }, { activity_style: '' },
   { activity_motion: 'false' }, { activity_motion: '' },
+  { activity_summary: 'all-time' }, { activity_summary: '' },
+  { streak_period: '' }, { streak_period: 'forever' }, { streak_period: 'all-time' },
+  { scope: 'repositories', repositories: 'example/app', show: 'streaks', streak_period: 'all-time' },
   { scope: 'repositories', repositories: Array.from({ length: 21 }, (_, i) => `example/r${i}`).join(',') },
 ];
 for (const [index, input] of invalid.entries()) {

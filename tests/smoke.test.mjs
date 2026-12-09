@@ -21,6 +21,21 @@ test('the CLI rejects unimplemented options', () => {
   assert.match(result.stderr, /Unknown option/);
 });
 
+test('the bundled CLI generates optional streak summaries using the existing activity period', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-streaks-'));
+  try {
+    for (const period of ['last-year', 'all-time']) {
+      const output = join(directory, `${period}.svg`);
+      execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=streaks', `--streak_period=${period}`, `--output=${output}`]);
+      const svg = readFileSync(output, 'utf8');
+      assert.match(svg, /width="580" height="276"/);
+      assert.match(svg, /Active days/);
+      assert.match(svg, /Longest streak/);
+      assert.match(svg, period === 'last-year' ? /not lifetime records/ : /Accessible GitHub profile contribution history/);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test('the bundled CLI accepts animated styles and exports animated and static activity', () => {
   const directory = mkdtempSync(join(tmpdir(), 'gitography-pulse-'));
   try {

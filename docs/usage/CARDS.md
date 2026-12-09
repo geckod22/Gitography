@@ -42,6 +42,49 @@ Languages measure repository code bytes, not personal authorship, proficiency, o
 
 The calendar uses Sunday-start weeks, marks today as partial with an outlined cell, and colors activity relative to the largest day count. A genuine zero-activity period is different from unavailable data. Selected-repository calendars count commits plus opened PRs/issues; they do not reproduce the GitHub profile calendar.
 
+## Active days and streaks
+
+Streaks are a separate panel with their own heading and date range. Add `streaks` to `show` to display active days, current streak, and longest streak:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: activity,streaks
+  activity_style: constellation
+  streak_period: last-year
+  output: assets/activity.svg
+```
+
+Use `show: streaks` for a standalone streak card, or place `streaks` anywhere in a composition. The Activity panel remains annual and never contains the streak counters. Choosing an animation style affects Activity only.
+
+- **Active days:** dates with a positive count, regardless of contribution/event magnitude.
+- **Current streak:** consecutive active UTC dates ending today, or yesterday if partial today is still empty. Empty yesterday and today mean no current streak.
+- **Longest streak:** the longest uninterrupted run of active dates within the selected streak period.
+
+The default `streak_period: last-year` uses 365 UTC dates and is explicitly labeled **Last 365 days**. Runs beginning before the window are clipped; these are not lifetime records. Profile scope uses profile contributions, including anonymous counts already shared by the owner. Repository scope uses its selected-repository event calendar.
+
+Annual Activity and Streaks panels share one calendar collection. Displaying both does not duplicate API requests. Each panel keeps its own scope, period, observation and private-data notices. Incomplete data shows unavailable values rather than fabricated zeros.
+
+### Profile history
+
+For streaks beyond the annual window:
+
+```yaml
+scope: profile
+show: activity,streaks
+activity_style: constellation
+streak_period: all-time
+```
+
+The separate Streaks panel is titled **Profile history** with the covered years and exact date range. Its three values cover accessible GitHub profile contribution history. The Activity panel, its total and other statistics retain their original periods. A historical active-day count can exceed 365 without being presented as an annual calendar statistic.
+
+Use `show: streaks` with `streak_period: all-time` for a historical card without a visible calendar. Both panels can also be generated in separate steps with different output paths.
+
+History uses the same verified profile token and visibility rules, adding one lookup and one calendar query per year, including zero years. No broader scope is required just for history. Private history still requires explicit private opt-in and an authorized same-user profile credential.
+
+All-time requires profile scope and `streaks` in `show`; selected-repository streaks remain annual. Missing dates, failed yearly queries, unexplained earlier activity or disagreement with the annual source reject generation and preserve the previous image. There is no annual fallback. A later rerun may resolve a consistency failure caused by GitHub activity changing during collection.
+
 ## Animated activity
 
 Choose `activity_style: pulse` to send a wave of light across the activity calendar. It uses the same dates, totals, scope, and credential as the regular calendar. Include `activity` in `show`; choosing a style does not add that section automatically.

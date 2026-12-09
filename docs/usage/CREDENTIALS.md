@@ -4,6 +4,8 @@ Each Action run takes one token. Store it as a repository Secret under Settings 
 
 Read the [data and privacy notice](../../PRIVACY.md) for where processing happens, what the Action accesses, and what becomes visible when you publish an SVG.
 
+The separate `show: streaks` panel uses the same activity credentials as `show: activity`, even without a visible calendar. Adding `streak_period: all-time` in profile scope changes the collected history, not the required token permissions. Private streaks still require explicit private opt-in and verified access.
+
 ## Choose the information first
 
 The token determines which information the Action can read. The scope selects how that information is measured; include_private explicitly allows private information to be included. A token alone never turns private inclusion on.

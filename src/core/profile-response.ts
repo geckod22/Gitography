@@ -2,7 +2,7 @@ import { object, count } from './github-client.ts';
 import { calendarValue } from './results.ts';
 import type { ActivityPeriod, CalendarValue } from './results.ts';
 
-export function profileCollection(value: unknown, period: ActivityPeriod): Record<string, unknown> {
+export function profileCollection(value: unknown, period: Pick<ActivityPeriod, 'from' | 'to'>): Record<string, unknown> {
   const envelope = object(value);
   if ('errors' in envelope) throw new Error('Profile query failed; partial data was rejected.');
   const collection = object(object(object(envelope.data).user).contributionsCollection);
