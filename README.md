@@ -168,6 +168,7 @@ See [metric scopes](docs/usage/CARDS.md#metric-scopes), [language metrics](docs/
 | [Tokens and private activity](docs/usage/CREDENTIALS.md) | Choose credentials and repository Secrets |
 | [Workflows and troubleshooting](docs/usage/WORKFLOWS.md) | Schedule updates, publish images, and resolve failures |
 | [Metrics and appearance](docs/usage/CARDS.md) | Choose scopes, sections, filters, colors, and themes |
+| [Changelog](CHANGELOG.md) | Read release features, fixes, and compatibility notes |
 
 For contributing, building, or inspecting the implementation, see the separate [development guide](docs/development/README.md).
 
