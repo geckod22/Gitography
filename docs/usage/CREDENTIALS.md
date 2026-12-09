@@ -2,6 +2,8 @@
 
 Each Action run takes one token. Store it as a repository Secret under Settings → Secrets and variables → Actions. Pass the Secret through the token input; never paste its value into workflow YAML.
 
+Read the [data and privacy notice](../../PRIVACY.md) for where processing happens, what the Action accesses, and what becomes visible when you publish an SVG.
+
 ## Choose the information first
 
 The token determines which information the Action can read. The scope selects how that information is measured; include_private explicitly allows private information to be included. A token alone never turns private inclusion on.

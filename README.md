@@ -166,6 +166,7 @@ See [metric scopes](docs/usage/CARDS.md#metric-scopes), [language metrics](docs/
 |---|---|
 | [Action inputs](docs/usage/ACTION.md) | Configure generation and output paths |
 | [Tokens and private activity](docs/usage/CREDENTIALS.md) | Choose credentials and repository Secrets |
+| [Data and privacy](PRIVACY.md) | Understand data access, token handling, and SVG publication |
 | [Workflows and troubleshooting](docs/usage/WORKFLOWS.md) | Schedule updates, publish images, and resolve failures |
 | [Metrics and appearance](docs/usage/CARDS.md) | Choose scopes, sections, filters, colors, and themes |
 | [Changelog](CHANGELOG.md) | Read release features, fixes, and compatibility notes |
