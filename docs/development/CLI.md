@@ -27,6 +27,15 @@ node src/node/cli.ts --demo --username=example --show=activity --activity_style=
 
 The same options work with live collection and composed cards. `activity_style` accepts `calendar` (default), `pulse`, `firefly`, `garden`, `city`, or `constellation`; `activity_motion` accepts `animated` (default) or `static`. Selecting a style does not add Activity to `show`. See [rendering](RENDERING.md#activity-motion) for static fallbacks and browser validation limits.
 
+### Streak cards
+
+```sh
+node src/node/cli.ts --demo --username=example --show=streaks --output=.cache/streaks.svg
+node src/node/cli.ts --demo --username=example --show=activity,streaks --activity_style=constellation --streak_period=all-time --output=.cache/activity-history.svg
+```
+
+`show=streaks` selects a standalone 580 × 276 panel; `show=activity,streaks` composes distinct annual Activity and Streaks panels. `streak_period=last-year` is the default and reuses the annual calendar. `all-time` requires profile scope and collects validated yearly history; it does not change the Activity period. Live public profile collection retains the existing token confirmation; demo mode is offline. See [streak semantics](../usage/CARDS.md#active-days-and-streaks).
+
 ## Live public repositories
 
 ```sh
@@ -36,6 +45,8 @@ node src/node/cli.ts --username=example --scope=repositories --repositories=exam
 This path reads public metadata and the selected user's default-branch commits and opened PRs/issues without a token. Repository exclusions are applied before collection. Its activity is Selected repositories, not GitHub profile contributions. Pagination caps, inaccessible repositories, and malformed/incomplete responses stop generation.
 
 ## Live public profile
+
+If local HTTPS requests fail because a trusted Windows certificate is missing from Node's default trust store, use `node --use-system-ca` with the same CLI arguments. Keep TLS verification enabled; changing a working token does not resolve a certificate trust failure.
 
 Copy .env.example to an ignored .env file and configure GITOGRAPHY_TOKEN with a classic public credential with no scopes. Do not paste credentials into commands or source files.
 

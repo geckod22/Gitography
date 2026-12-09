@@ -2,6 +2,12 @@
 
 Public card collectors live in `src/core/` and use `github-client.ts`, `public-repositories.ts`, and `repository-activity.ts` there. They use Web APIs without Node adapter imports. Existing `src/node/` collector paths re-export the shared implementations for compatibility. The CLI and Action reuse these collectors; visibility authorization remains adapter-specific.
 
+## Historical profile summaries
+
+`profile-history.ts` handles explicit `streak_period=all-time` requests. It looks up the requested user's identity, account creation date, and contribution years, then requests every calendar year from the earliest relevant year through the annual snapshot cutoff. It does not skip years missing from the list. Supported history starts in 2005 or later and is bounded to fewer than 100 years; exceeding bounds fails rather than truncating records.
+
+Every yearly response must have matching interval boundaries, no GraphQL errors, exactly the expected dates (including leap days), valid counts, and a matching total. Earlier unexplained activity is rejected. Annual overlap must agree exactly; changes during sequential collection may require a rerun. These calls are not an atomic GitHub snapshot. Complete daily history is reduced to aggregate statistics and its own range before entering the snapshot. The calendar visualization and its total remain annual. The Action's existing public/private profile verifier runs before history requests; the CLI retains its explicit public-only declaration.
+
 ## Selection and filters
 
 Repository scope uses the normalized effective selection for overview stars, languages, and calendar/activity. Repository exclusions are applied before requests, including metadata requests. The CLI does not use private credentials in this mode. Private or mismatched metadata fails collection.

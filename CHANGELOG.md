@@ -4,6 +4,11 @@ Notable changes to Gitography are documented here. Entries focus on user-facing 
 
 ## Unreleased
 
+### Added
+
+- Independent `show: streaks` cards for active days and current/longest streaks, with an explicit date range, available alone or composed with the annual Activity panel.
+- Optional `streak_period: all-time` for profile summaries across accessible contribution history, with validated yearly collection and an unchanged annual visualization.
+
 ## 1.0.0 — 2026-12-09
 
 Initial release.

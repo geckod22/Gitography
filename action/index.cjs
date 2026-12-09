@@ -43,11 +43,12 @@ var CONFIG_SCHEMA = {
   theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
   activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly", "garden", "city", "constellation"] },
   activity_motion: { description: "Activity animation mode", default: "animated", values: ["animated", "static"] },
+  streak_period: { description: "Streaks panel period", default: "last-year", values: ["last-year", "all-time"] },
   bg: { description: "Background override", default: null },
   text: { description: "Text override", default: null },
   accent: { description: "Accent override", default: null },
   border: { description: "Border override", default: null },
-  show: { description: "Visible sections in order", default: "stars,commits,prs,issues", values: ["stars", "commits", "prs", "issues", "languages", "activity"] },
+  show: { description: "Visible sections in order", default: "stars,commits,prs,issues", values: ["stars", "commits", "prs", "issues", "languages", "activity", "streaks"] },
   title: { description: "Plain-text custom heading", default: null, limit: 80 }
 };
 var SUPPORTED_LANGUAGES = ["C", "C++", "C#", "CSS", "Go", "HTML", "Java", "JavaScript", "Jupyter Notebook", "Kotlin", "Lua", "PHP", "Python", "Ruby", "Rust", "Scala", "Shell", "Swift", "TypeScript", "Vue"];
@@ -100,6 +101,7 @@ function normalizeConfiguration(input) {
   const theme = choice("theme", values.theme ?? CONFIG_SCHEMA.theme.default, CONFIG_SCHEMA.theme.values);
   const activityStyle = choice("activity_style", values.activity_style ?? CONFIG_SCHEMA.activity_style.default, CONFIG_SCHEMA.activity_style.values);
   const activityMotion = choice("activity_motion", values.activity_motion ?? CONFIG_SCHEMA.activity_motion.default, CONFIG_SCHEMA.activity_motion.values);
+  const streakPeriod = choice("streak_period", values.streak_period ?? CONFIG_SCHEMA.streak_period.default, CONFIG_SCHEMA.streak_period.values);
   const colors2 = { ...THEMES[theme] };
   for (const key of ["bg", "text", "accent", "border"]) {
     const color = values[key];
@@ -108,12 +110,13 @@ function normalizeConfiguration(input) {
       colors2[key] = color.toLowerCase();
     }
   }
-  const show = list("show", values.show ?? CONFIG_SCHEMA.show.default, 6, (item) => choice("show", item, CONFIG_SCHEMA.show.values)).map((item) => choice("show", item, CONFIG_SCHEMA.show.values));
+  const show = list("show", values.show ?? CONFIG_SCHEMA.show.default, 7, (item) => choice("show", item, CONFIG_SCHEMA.show.values)).map((item) => choice("show", item, CONFIG_SCHEMA.show.values));
   if (!show.length) fail("show", "Select at least one visible section.");
+  if (streakPeriod === "all-time" && (scope !== "profile" || !show.includes("streaks"))) fail("streak_period", "All-time streaks require profile scope and streaks in show.");
   const title = values.title ?? (scope === "profile" ? "GitHub profile" : "Selected repositories");
   if (!title || [...title].length > CONFIG_SCHEMA.title.limit || [...title].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) fail("title", "Use a plain-text title of 1\u201380 characters without control characters.");
   const excludeLanguages = list("exclude_languages", values.exclude_languages ?? "", 20, (item) => SUPPORTED_LANGUAGES.find((name) => name.toLowerCase() === item.toLowerCase()) ?? fail("exclude_languages", "Unsupported language exclusion name."));
-  const shared = { username, period, timezone: "UTC", theme, activityStyle, activityMotion, colors: colors2, show, title, excludeLanguages };
+  const shared = { username, period, timezone: "UTC", theme, activityStyle, activityMotion, streakPeriod, colors: colors2, show, title, excludeLanguages };
   if (scope === "profile") {
     if (Object.hasOwn(values, "repositories") || Object.hasOwn(values, "exclude_repos")) fail("scope", "Repository selection and exclusions require scope=repositories.");
     return { ...shared, scope, repositories: [], excludeRepos: [], effectiveRepositories: [] };
@@ -142,7 +145,7 @@ function collectionAccessPolicy(config, context) {
     throw new AccessPolicyError("Invalid collection access context.");
   }
   const evidence = context.evidence;
-  const profileActivity = config.scope === "profile" && config.show.some((section) => ["commits", "prs", "issues", "activity"].includes(section));
+  const profileActivity = config.scope === "profile" && config.show.some((section) => ["commits", "prs", "issues", "activity", "streaks"].includes(section));
   if (!context.includePrivate) {
     if (evidence && !evidence.publicOnly) throw new AccessPolicyError("Public collection requires a credential verified to have no private access.");
     if (profileActivity && !evidence?.publicProfile) throw new AccessPolicyError("Public profile activity access has not been verified.");
@@ -561,7 +564,7 @@ function calendarValue(period, counts) {
 function createDataSnapshot(config, policy, now, metrics, period = createActivityPeriod(now)) {
   if (config.scope !== policy.scope || policy.visibility === "private-authorized" && policy.cache !== "isolated-personal" || policy.visibility === "public" && policy.cache !== "public") throw new Error("Snapshot access policy mismatch.");
   if (!Number.isFinite(Date.parse(period.to)) || Date.parse(period.to) > now.getTime()) throw new Error("Snapshot period is later than collection.");
-  const requested = config.show.map((section) => metrics[section]);
+  const requested = config.show.map((section) => section === "streaks" ? config.streakPeriod === "all-time" ? metrics.activityHistory ?? unavailableMetric(["not-requested"]) : metrics.activity : metrics[section]);
   for (const metric of Object.values(metrics)) {
     if (metric.provenance && Date.parse(metric.provenance.observedAt) > now.getTime()) throw new Error("Metric observation is later than snapshot collection.");
   }
@@ -911,6 +914,87 @@ async function collectLanguages(config, options = {}) {
   return snapshot;
 }
 
+// src/core/activity-stats.ts
+function activityStats(period, calendar) {
+  if (calendar.days.length !== 365) throw new Error("Activity statistics require a complete calendar.");
+  const validated = calendarValue(period, Object.fromEntries(calendar.days.map((day) => [day.date, day.count])));
+  if (validated.total !== calendar.total) throw new Error("Calendar total mismatch.");
+  return summarizeActivityDays(validated.days);
+}
+function summarizeActivityDays(days) {
+  let activeDays = 0;
+  let longestStreak = 0;
+  let run = 0;
+  for (const day of days) {
+    if (day.count > 0) {
+      activeDays++;
+      run++;
+      longestStreak = Math.max(longestStreak, run);
+    } else run = 0;
+  }
+  const end = days.length - (days.at(-1)?.count ? 1 : 2);
+  let currentStreak = 0;
+  for (let index = end; index >= 0 && (days[index]?.count ?? 0) > 0; index--) currentStreak++;
+  return { activeDays, currentStreak, longestStreak, currentThrough: currentStreak ? days[end]?.date ?? null : null };
+}
+
+// src/core/profile-history.ts
+function datesBetween(from, to) {
+  const dates = [];
+  for (let time2 = Date.parse(from); time2 <= Date.parse(to); time2 += 864e5) dates.push(new Date(time2).toISOString().slice(0, 10));
+  return dates;
+}
+async function collectProfileHistory(config, period, annual, options) {
+  if (config.scope !== "profile" || config.streakPeriod !== "all-time" || !config.show.includes("streaks")) throw new Error("Profile history configuration mismatch.");
+  const endYear = new Date(period.to).getUTCFullYear();
+  const annualCounts = new Map(annual.days.map((day) => [day.date, day.count]));
+  let firstYear = Number(period.from.slice(0, 4)) - 1;
+  const days = [];
+  if (options.demo) {
+    datesBetween(`${firstYear}-01-01T00:00:00Z`, period.to).forEach((date, index) => days.push({ date, count: annualCounts.get(date) ?? (index % 9 < 6 ? 1 : 0) }));
+  } else {
+    if (!options.token || !options.includePrivate && options.publicOnlyConfirmed !== true) throw new Error("Profile history requires an authorized profile credential.");
+    const client = createClient({ username: config.username, token: options.token, ...options.transport ? { transport: options.transport } : {} });
+    const lookup = object((await client.request(`${API_ORIGIN}/graphql`, { query: "query ProfileHistoryYears($login: String!) { user(login: $login) { login createdAt contributionsCollection { contributionYears } } }", variables: { login: config.username } })).value);
+    if ("errors" in lookup) throw new Error("Profile history lookup failed.");
+    const user = object(object(lookup.data).user);
+    if (typeof user.login !== "string" || user.login.toLowerCase() !== config.username || typeof user.createdAt !== "string" || !Number.isFinite(Date.parse(user.createdAt)) || Date.parse(user.createdAt) > Date.parse(period.to)) throw new Error("Invalid profile history identity.");
+    const createdYear = new Date(user.createdAt).getUTCFullYear();
+    const years = object(user.contributionsCollection).contributionYears;
+    if (!Array.isArray(years) || years.some((year) => !Number.isInteger(year) || year < 2005 || year > endYear) || new Set(years).size !== years.length) throw new Error("Invalid profile history years.");
+    firstYear = Math.min(createdYear, ...years);
+    if (firstYear < 2005 || endYear - firstYear >= 100) throw new Error("Profile history exceeds supported bounds.");
+    for (let year = firstYear; year <= endYear; year++) {
+      const from = `${year}-01-01T00:00:00.000Z`;
+      const to = year === endYear ? period.to : `${year}-12-31T23:59:59.999Z`;
+      const expected = datesBetween(from, to);
+      const result = await client.request(`${API_ORIGIN}/graphql`, { query: "query ProfileHistoryYear($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { startedAt endedAt hasActivityInThePast contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } } } } }", variables: { login: config.username, from, to } });
+      const collection = profileCollection(result.value, { from, to });
+      if (typeof collection.hasActivityInThePast !== "boolean" || year === firstYear && collection.hasActivityInThePast) throw new Error("Earlier profile activity could not be covered.");
+      const calendar = object(collection.contributionCalendar);
+      if (!Array.isArray(calendar.weeks)) throw new Error("Invalid historical calendar.");
+      const counts = /* @__PURE__ */ new Map();
+      const allowed = new Set(expected);
+      for (const rawWeek of calendar.weeks) {
+        const values = object(rawWeek).contributionDays;
+        if (!Array.isArray(values)) throw new Error("Invalid historical dates.");
+        for (const raw of values) {
+          const value = object(raw);
+          if (typeof value.date !== "string" || !allowed.has(value.date) || counts.has(value.date)) throw new Error("Invalid or duplicate historical date.");
+          counts.set(value.date, count(value.contributionCount));
+        }
+      }
+      if (counts.size !== expected.length) throw new Error("Historical calendar coverage is incomplete.");
+      const total = [...counts.values()].reduce((sum, value) => count(sum + value), 0);
+      if (total !== count(calendar.totalContributions)) throw new Error("Historical calendar total mismatch.");
+      for (const date of expected) days.push({ date, count: counts.get(date) ?? 0 });
+    }
+  }
+  const historicalCounts = new Map(days.map((day) => [day.date, day.count]));
+  for (const day of annual.days) if ((historicalCounts.get(day.date) ?? 0) !== day.count) throw new Error("Historical and annual profile calendars are inconsistent.");
+  return { ...summarizeActivityDays(days), from: `${firstYear}-01-01`, to: period.to };
+}
+
 // src/core/calendar-data.ts
 var QUERY2 = `query Calendar($login: String!, $from: DateTime!, $to: DateTime!) {
  user(login: $login) { contributionsCollection(from: $from, to: $to) {
@@ -947,13 +1031,16 @@ async function collectCalendar(config, options = {}) {
     privateOwnedRepositories: false,
     verifiedRepositories: []
   } : null });
+  const calendar = validatedCalendar ?? calendarValue(period, counts);
+  const history = config.streakPeriod === "all-time" ? await collectProfileHistory(config, period, calendar, options) : null;
   const snapshot = createDataSnapshot(config, policy, clock(), {
     stars: unavailableMetric(["not-requested"]),
     commits: unavailableMetric(["not-requested"]),
     prs: unavailableMetric(["not-requested"]),
     issues: unavailableMetric(["not-requested"]),
     languages: unavailableMetric(["not-requested"]),
-    activity: measuredMetric(validatedCalendar ?? calendarValue(period, counts), { source: config.scope === "profile" && !options.demo ? "graphql" : "rest", observedAt: started.toISOString() })
+    activity: measuredMetric(calendar, { source: config.scope === "profile" && !options.demo ? "graphql" : "rest", observedAt: started.toISOString() }),
+    ...history ? { activityHistory: measuredMetric(history, { source: "graphql", observedAt: period.to }) } : {}
   }, period);
   return snapshot;
 }
@@ -972,8 +1059,8 @@ async function collectCard(config, options = {}) {
     languages: unavailableMetric(["not-requested"]),
     activity: unavailableMetric(["not-requested"])
   };
-  const overview = config.show.filter((key) => key !== "languages" && key !== "activity");
-  const activity = config.show.includes("activity");
+  const overview = config.show.filter((key) => key !== "languages" && key !== "activity" && key !== "streaks");
+  const activity = config.show.includes("activity") || config.show.includes("streaks");
   if (!options.demo && config.scope === "profile" && (overview.some((key) => key !== "stars") || activity) && (!options.token || options.publicOnlyConfirmed !== true)) {
     throw new Error("Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.");
   }
@@ -993,8 +1080,9 @@ async function collectCard(config, options = {}) {
     metrics.languages = snapshot2.metrics.languages;
   }
   if (activity) {
-    const snapshot2 = repositoryCalendar ?? await collectCalendar({ ...config, show: ["activity"] }, shared);
+    const snapshot2 = repositoryCalendar ?? await collectCalendar({ ...config, show: config.show.filter((key) => key === "activity" || key === "streaks") }, shared);
     metrics.activity = snapshot2.metrics.activity;
+    if (snapshot2.metrics.activityHistory) metrics.activityHistory = snapshot2.metrics.activityHistory;
   }
   const snapshot = createDataSnapshot(config, {
     scope: config.scope,
@@ -1086,7 +1174,8 @@ async function metadataMetrics(config, client, repositories, metrics, period) {
   }
 }
 async function collectActionCard(config, options) {
-  const profileActivity = config.scope === "profile" && config.show.some((key) => ["commits", "prs", "issues", "activity"].includes(key));
+  const profileActivity = config.scope === "profile" && config.show.some((key) => ["commits", "prs", "issues", "activity", "streaks"].includes(key));
+  const calendarRequested = config.show.includes("activity") || config.show.includes("streaks");
   const owned = config.show.some((key) => key === "stars" || key === "languages");
   if (!options.includePrivate) {
     if (profileActivity) {
@@ -1104,18 +1193,18 @@ async function collectActionCard(config, options) {
   const repositories = [];
   if (config.scope === "profile") {
     if (profileActivity) {
-      const fields = config.show.includes("activity") ? "contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }" : "";
+      const fields = calendarRequested ? "contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }" : "";
       const query = `query PersonalProfile($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { startedAt endedAt totalCommitContributions totalPullRequestContributions totalIssueContributions ${fields} } } }`;
       const value = profileCollection((await client.request(`${API_ORIGIN}/graphql`, { query, variables: { login: config.username, from: period.from, to: period.to } })).value, period);
       const provenance = { source: "graphql", observedAt: period.to };
       if (config.show.includes("commits")) metrics.commits = measuredMetric(count(value.totalCommitContributions), provenance);
       if (config.show.includes("prs")) metrics.prs = measuredMetric(count(value.totalPullRequestContributions), provenance);
       if (config.show.includes("issues")) metrics.issues = measuredMetric(count(value.totalIssueContributions), provenance);
-      if (config.show.includes("activity")) metrics.activity = measuredMetric(profileCalendar(value, period), provenance);
+      if (calendarRequested) metrics.activity = measuredMetric(profileCalendar(value, period), provenance);
     }
     if (owned) repositories.push(...await ownedRepositories(client, config.username));
   } else {
-    const kinds = config.show.includes("activity") ? ["commits", "pullRequests", "issues"] : [
+    const kinds = calendarRequested ? ["commits", "pullRequests", "issues"] : [
       ...config.show.includes("commits") ? ["commits"] : [],
       ...config.show.includes("prs") ? ["pullRequests"] : [],
       ...config.show.includes("issues") ? ["issues"] : []
@@ -1130,7 +1219,7 @@ async function collectActionCard(config, options) {
       totals.commits = countValue(totals.commits + result.counts.commits);
       totals.prs = countValue(totals.prs + result.counts.pullRequests);
       totals.issues = countValue(totals.issues + result.counts.issues);
-      if (config.show.includes("activity")) {
+      if (calendarRequested) {
         if (!result.calendar) throw new ActionError("Selected repository calendar is incomplete.");
         for (const day of calendarValue(period, result.calendar).days) days[day.date] = countValue((days[day.date] ?? 0) + day.count);
       }
@@ -1139,10 +1228,14 @@ async function collectActionCard(config, options) {
     if (config.show.includes("commits")) metrics.commits = measuredMetric(totals.commits, provenance);
     if (config.show.includes("prs")) metrics.prs = measuredMetric(totals.prs, provenance);
     if (config.show.includes("issues")) metrics.issues = measuredMetric(totals.issues, provenance);
-    if (config.show.includes("activity")) metrics.activity = measuredMetric(calendarValue(period, days), provenance);
+    if (calendarRequested) metrics.activity = measuredMetric(calendarValue(period, days), provenance);
   }
   if (repositories.some((value) => value.private === true && config.title.toLowerCase().includes(String(value.full_name).toLowerCase()))) throw new ActionError("Custom titles must not contain private repository identities.");
   await metadataMetrics(config, client, repositories, metrics, period);
+  if (config.streakPeriod === "all-time") {
+    if (metrics.activity.status !== "complete") throw new ActionError("Complete activity is required for historical streaks.");
+    metrics.activityHistory = measuredMetric(await collectProfileHistory(config, period, metrics.activity.value, { token: options.token, includePrivate: true, ...options.transport ? { transport: options.transport } : {} }), { source: "graphql", observedAt: period.to });
+  }
   const policy = collectionAccessPolicy(config, { environment: "personal", includePrivate: true, evidence: {
     publicOnly: false,
     publicProfile: profileActivity,
@@ -1524,12 +1617,52 @@ function renderCalendar(config, snapshot, options = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${visualDescription}${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
+// src/core/render-streaks.ts
+function renderStreaks(config, snapshot, options = {}) {
+  if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "streaks" || snapshot.activityDefinition !== (config.scope === "profile" ? "github-profile-contributions" : "selected-repository-activity")) throw new Error("Streak configuration mismatch.");
+  const historical = config.streakPeriod === "all-time";
+  const history = historical && snapshot.metrics.activityHistory?.status === "complete" ? snapshot.metrics.activityHistory.value : null;
+  if (historical && config.scope !== "profile" || history && history.to !== snapshot.period.to) throw new Error("Historical activity period mismatch.");
+  const calendar = snapshot.metrics.activity;
+  const stats = calendar.status === "complete" ? historical ? history : activityStats(snapshot.period, calendar.value) : null;
+  const from = historical ? history?.from : snapshot.period.dates[0];
+  const to = historical ? history?.to.slice(0, 10) : snapshot.period.dates.at(-1);
+  const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
+  const periodLabel = historical ? "Profile history" : "Last 365 days";
+  const defaultTitle = historical ? `Profile history${from && to ? ` \xB7 ${from.slice(0, 4)}\u2013${to.slice(0, 4)}` : ""}` : "Activity streaks";
+  const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? defaultTitle : config.title;
+  const { bg, text, accent, border } = config.colors;
+  const nodes = [`<rect x=".5" y=".5" width="579" height="275" rx="16" fill="#${bg}" stroke="#${border}"/>`];
+  const label = (x, y, value, size = 12, color = text, weight = 400) => {
+    nodes.push(`<text x="${x}" y="${y}" fill="#${color}" font-size="${size}" font-weight="${weight}">${escapeSvg(value)}</text>`);
+  };
+  label(24, 37, [...title].length > 32 ? `${[...title].slice(0, 31).join("")}\u2026` : title, 20, text, 600);
+  label(24, 62, `@${config.username}`, 13);
+  label(24, 89, `${scope} \xB7 ${periodLabel}`, 12, accent, 600);
+  label(24, 110, from && to ? `${from} \u2013 ${to} \xB7 UTC` : "History unavailable \xB7 no annual fallback");
+  const values = [stats?.activeDays, stats?.currentStreak, stats?.longestStreak];
+  ["Active days", "Current streak", "Longest streak"].forEach((name, index) => {
+    const value = values[index];
+    label(24 + index * 178, 153, value === void 0 ? "\u2014" : formatCount(value), 29, text, 600);
+    label(24 + index * 178, 175, name, 12);
+  });
+  nodes.push(`<path d="M24 190H556" stroke="#${border}"/>`);
+  label(24, 210, "Streaks measured in days \xB7 Today is partial", 10);
+  label(24, 227, stats ? historical ? "Accessible profile history \xB7 Current streak may end yesterday" : "Within 365 dates \xB7 Not lifetime records \xB7 May end yesterday" : "Streak statistics unavailable \xB7 incomplete collection", 10);
+  const observed = historical ? snapshot.metrics.activityHistory?.provenance?.observedAt : calendar.provenance?.observedAt;
+  label(24, 244, observed ? `Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : "No complete data", 10);
+  const notes = [options.demo ? "Sample data" : "", snapshot.visibility === "private-authorized" ? "Private data enabled" : ""].filter(Boolean).join(" \xB7 ");
+  label(24, 262, notes || "Gitography", 10, accent, 600);
+  const description = `${scope}. ${periodLabel}${from && to ? ` from ${from} to ${to}` : " unavailable"}. UTC, today partial. ${stats ? `Active days: ${stats.activeDays}. Current streak: ${stats.currentStreak} days${stats.currentThrough ? ` through ${stats.currentThrough}` : ""}. Longest streak: ${stats.longestStreak} days. ${historical ? "Accessible GitHub profile contribution history." : "Bounded to the 365-date period, not lifetime records."}` : "Streak statistics unavailable."} ${notes}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="276" viewBox="0 0 580 276" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(description)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+}
+
 // src/core/render-card.ts
 function cardSections(config) {
   const sections = [];
   for (const item of config.show) {
     const previous = sections.at(-1);
-    if (item !== "languages" && item !== "activity" && previous && previous.every((key) => key !== "languages" && key !== "activity")) previous.push(item);
+    if (item !== "languages" && item !== "activity" && item !== "streaks" && previous && previous.every((key) => key !== "languages" && key !== "activity" && key !== "streaks")) previous.push(item);
     else sections.push([item]);
   }
   return sections;
@@ -1537,7 +1670,7 @@ function cardSections(config) {
 function renderCard(config, snapshot, options = {}) {
   const panels = cardSections(config).map((show) => {
     const sectionConfig = { ...config, show };
-    return show[0] === "languages" ? renderLanguages(sectionConfig, snapshot, options) : show[0] === "activity" ? renderCalendar(sectionConfig, snapshot, options) : renderOverview(sectionConfig, snapshot, options);
+    return show[0] === "languages" ? renderLanguages(sectionConfig, snapshot, options) : show[0] === "activity" ? renderCalendar(sectionConfig, snapshot, options) : show[0] === "streaks" ? renderStreaks(sectionConfig, snapshot, options) : renderOverview(sectionConfig, snapshot, options);
   });
   if (panels.length === 1) return panels[0] ?? "";
   let height = 0;

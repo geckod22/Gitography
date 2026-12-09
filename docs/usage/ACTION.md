@@ -12,10 +12,11 @@ Add the Action to a workflow using the [complete setup example](../../README.md#
 | exclude_repos | Empty | Remove selected repositories from every metric; repository scope only |
 | exclude_languages | Empty | Comma-separated supported language names to remove before calculating percentages |
 | period | last-year | Activity covers 365 UTC dates including partial today; no other period is supported |
-| show | stars,commits,prs,issues | Choose and order stars, commits, prs, issues, languages, activity |
+| show | stars,commits,prs,issues | Choose and order stars, commits, prs, issues, languages, activity, streaks |
 | theme | github-dark | github-dark or github-light |
 | activity_style | calendar | Activity appearance: calendar, pulse, firefly, garden, city, or constellation; include activity in show |
 | activity_motion | animated | animated or static; the default calendar always stays static |
+| streak_period | last-year | last-year or all-time for the separate Streaks panel; all-time requires profile scope and streaks in show |
 | bg, text, accent, border | From theme | Optional six-digit hexadecimal colors without # |
 | title | GitHub profile or Selected repositories | Optional plain-text heading of up to 80 Unicode characters |
 | token | Automatic workflow token | Supply the appropriate repository Secret when needed; see [credentials](CREDENTIALS.md) |

@@ -13,11 +13,12 @@ export const CONFIG_SCHEMA = {
   theme: { description: 'Base color palette', default: 'github-dark', values: ['github-dark', 'github-light'] },
   activity_style: { description: 'Activity panel appearance', default: 'calendar', values: ['calendar', 'pulse', 'firefly', 'garden', 'city', 'constellation'] },
   activity_motion: { description: 'Activity animation mode', default: 'animated', values: ['animated', 'static'] },
+  streak_period: { description: 'Streaks panel period', default: 'last-year', values: ['last-year', 'all-time'] },
   bg: { description: 'Background override', default: null },
   text: { description: 'Text override', default: null },
   accent: { description: 'Accent override', default: null },
   border: { description: 'Border override', default: null },
-  show: { description: 'Visible sections in order', default: 'stars,commits,prs,issues', values: ['stars', 'commits', 'prs', 'issues', 'languages', 'activity'] },
+  show: { description: 'Visible sections in order', default: 'stars,commits,prs,issues', values: ['stars', 'commits', 'prs', 'issues', 'languages', 'activity', 'streaks'] },
   title: { description: 'Plain-text custom heading', default: null, limit: 80 },
 } as const;
 
@@ -32,6 +33,7 @@ interface SharedConfig {
   theme: Theme;
   activityStyle: typeof CONFIG_SCHEMA.activity_style.values[number];
   activityMotion: typeof CONFIG_SCHEMA.activity_motion.values[number];
+  streakPeriod: typeof CONFIG_SCHEMA.streak_period.values[number];
   colors: Record<'bg' | 'text' | 'accent' | 'border', string>;
   show: Section[];
   title: string;
@@ -90,6 +92,7 @@ export function normalizeConfiguration(input: Readonly<Record<string, unknown>>)
   const theme = choice('theme', values.theme ?? CONFIG_SCHEMA.theme.default, CONFIG_SCHEMA.theme.values);
   const activityStyle = choice('activity_style', values.activity_style ?? CONFIG_SCHEMA.activity_style.default, CONFIG_SCHEMA.activity_style.values);
   const activityMotion = choice('activity_motion', values.activity_motion ?? CONFIG_SCHEMA.activity_motion.default, CONFIG_SCHEMA.activity_motion.values);
+  const streakPeriod = choice('streak_period', values.streak_period ?? CONFIG_SCHEMA.streak_period.default, CONFIG_SCHEMA.streak_period.values);
   const colors: SharedConfig['colors'] = { ...THEMES[theme] };
   for (const key of ['bg', 'text', 'accent', 'border'] as const) {
     const color = values[key];
@@ -98,14 +101,15 @@ export function normalizeConfiguration(input: Readonly<Record<string, unknown>>)
       colors[key] = color.toLowerCase();
     }
   }
-  const show = list('show', values.show ?? CONFIG_SCHEMA.show.default, 6, item => choice('show', item, CONFIG_SCHEMA.show.values))
+  const show = list('show', values.show ?? CONFIG_SCHEMA.show.default, 7, item => choice('show', item, CONFIG_SCHEMA.show.values))
     .map(item => choice('show', item, CONFIG_SCHEMA.show.values));
   if (!show.length) fail('show', 'Select at least one visible section.');
+  if (streakPeriod === 'all-time' && (scope !== 'profile' || !show.includes('streaks'))) fail('streak_period', 'All-time streaks require profile scope and streaks in show.');
   const title = values.title ?? (scope === 'profile' ? 'GitHub profile' : 'Selected repositories');
   if (!title || [...title].length > CONFIG_SCHEMA.title.limit || [...title].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) fail('title', 'Use a plain-text title of 1–80 characters without control characters.');
   const excludeLanguages = list('exclude_languages', values.exclude_languages ?? '', 20, item =>
     SUPPORTED_LANGUAGES.find(name => name.toLowerCase() === item.toLowerCase()) ?? fail('exclude_languages', 'Unsupported language exclusion name.'));
-  const shared = { username, period, timezone: 'UTC', theme, activityStyle, activityMotion, colors, show, title, excludeLanguages } satisfies SharedConfig;
+  const shared = { username, period, timezone: 'UTC', theme, activityStyle, activityMotion, streakPeriod, colors, show, title, excludeLanguages } satisfies SharedConfig;
   if (scope === 'profile') {
     if (Object.hasOwn(values, 'repositories') || Object.hasOwn(values, 'exclude_repos')) fail('scope', 'Repository selection and exclusions require scope=repositories.');
     return { ...shared, scope, repositories: [], excludeRepos: [], effectiveRepositories: [] };

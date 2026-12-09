@@ -9,6 +9,7 @@ import { calendarValue, countValue, createActivityPeriod, createDataSnapshot, me
 import type { ActivityPeriod, CollectedMetrics, DataSnapshot, LanguageBytes } from '../core/results.ts';
 import { collectCard } from '../node/card-data.ts';
 import { verifyProfileCredential } from './credentials.ts';
+import { collectProfileHistory } from '../core/profile-history.ts';
 import { ActionError } from './errors.ts';
 
 interface Options { includePrivate: boolean; token: string; transport?: typeof fetch; now?: () => Date }
@@ -76,7 +77,8 @@ async function metadataMetrics(config: NormalizedConfig, client: Client, reposit
 }
 
 export async function collectActionCard(config: NormalizedConfig, options: Options): Promise<DataSnapshot> {
-  const profileActivity = config.scope === 'profile' && config.show.some(key => ['commits', 'prs', 'issues', 'activity'].includes(key));
+  const profileActivity = config.scope === 'profile' && config.show.some(key => ['commits', 'prs', 'issues', 'activity', 'streaks'].includes(key));
+  const calendarRequested = config.show.includes('activity') || config.show.includes('streaks');
   const owned = config.show.some(key => key === 'stars' || key === 'languages');
   if (!options.includePrivate) {
     if (profileActivity) {
@@ -94,18 +96,18 @@ export async function collectActionCard(config: NormalizedConfig, options: Optio
   const repositories: Record<string, unknown>[] = [];
   if (config.scope === 'profile') {
     if (profileActivity) {
-      const fields = config.show.includes('activity') ? 'contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }' : '';
+      const fields = calendarRequested ? 'contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }' : '';
       const query = `query PersonalProfile($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { startedAt endedAt totalCommitContributions totalPullRequestContributions totalIssueContributions ${fields} } } }`;
       const value = profileCollection((await client.request(`${API_ORIGIN}/graphql`, { query, variables: { login: config.username, from: period.from, to: period.to } })).value, period);
       const provenance = { source: 'graphql', observedAt: period.to } as const;
       if (config.show.includes('commits')) metrics.commits = measuredMetric(count(value.totalCommitContributions), provenance);
       if (config.show.includes('prs')) metrics.prs = measuredMetric(count(value.totalPullRequestContributions), provenance);
       if (config.show.includes('issues')) metrics.issues = measuredMetric(count(value.totalIssueContributions), provenance);
-      if (config.show.includes('activity')) metrics.activity = measuredMetric(profileCalendar(value, period), provenance);
+      if (calendarRequested) metrics.activity = measuredMetric(profileCalendar(value, period), provenance);
     }
     if (owned) repositories.push(...await ownedRepositories(client, config.username));
   } else {
-    const kinds: RepositoryActivityKind[] = config.show.includes('activity') ? ['commits', 'pullRequests', 'issues'] : [
+    const kinds: RepositoryActivityKind[] = calendarRequested ? ['commits', 'pullRequests', 'issues'] : [
       ...(config.show.includes('commits') ? ['commits' as const] : []), ...(config.show.includes('prs') ? ['pullRequests' as const] : []), ...(config.show.includes('issues') ? ['issues' as const] : []),
     ];
     const totals = { commits: 0, prs: 0, issues: 0 };
@@ -118,7 +120,7 @@ export async function collectActionCard(config: NormalizedConfig, options: Optio
       totals.commits = countValue(totals.commits + result.counts.commits);
       totals.prs = countValue(totals.prs + result.counts.pullRequests);
       totals.issues = countValue(totals.issues + result.counts.issues);
-      if (config.show.includes('activity')) {
+      if (calendarRequested) {
         if (!result.calendar) throw new ActionError('Selected repository calendar is incomplete.');
         for (const day of calendarValue(period, result.calendar).days) days[day.date] = countValue((days[day.date] ?? 0) + day.count);
       }
@@ -127,10 +129,14 @@ export async function collectActionCard(config: NormalizedConfig, options: Optio
     if (config.show.includes('commits')) metrics.commits = measuredMetric(totals.commits, provenance);
     if (config.show.includes('prs')) metrics.prs = measuredMetric(totals.prs, provenance);
     if (config.show.includes('issues')) metrics.issues = measuredMetric(totals.issues, provenance);
-    if (config.show.includes('activity')) metrics.activity = measuredMetric(calendarValue(period, days), provenance);
+    if (calendarRequested) metrics.activity = measuredMetric(calendarValue(period, days), provenance);
   }
   if (repositories.some(value => value.private === true && config.title.toLowerCase().includes(String(value.full_name).toLowerCase()))) throw new ActionError('Custom titles must not contain private repository identities.');
   await metadataMetrics(config, client, repositories, metrics, period);
+  if (config.streakPeriod === 'all-time') {
+    if (metrics.activity.status !== 'complete') throw new ActionError('Complete activity is required for historical streaks.');
+    metrics.activityHistory = measuredMetric(await collectProfileHistory(config, period, metrics.activity.value, { token: options.token, includePrivate: true, ...(options.transport ? { transport: options.transport } : {}) }), { source: 'graphql', observedAt: period.to });
+  }
   const policy = collectionAccessPolicy(config, { environment: 'personal', includePrivate: true, evidence: {
     publicOnly: false, publicProfile: profileActivity, privateProfile: profileActivity, privateOwnedRepositories: config.scope === 'profile' && owned,
     verifiedRepositories: config.scope === 'repositories' ? config.effectiveRepositories : [],

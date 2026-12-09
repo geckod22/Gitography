@@ -4,6 +4,8 @@ Implemented in `src/core/results.ts`. This model connects collectors and SVG ren
 
 ## Snapshot envelope
 
+When explicitly requested for a profile Streaks panel, `metrics.activityHistory` is an optional measured result containing historical active-day/streak aggregates and its own from/to range. Default annual fields remain unchanged. Snapshot completeness maps the `streaks` section to its annual `activity` source or to this historical result. No separate `metrics.streaks` value is stored. Historical raw daily responses are not retained in the snapshot; source/visibility policy and observation timestamps follow the same profile authorization path as the annual calendar.
+
 `DataSnapshot` records schema version 1, the public account login, explicit scope, activity definition, visibility/cache policy, collection timestamp, activity period, selected repository count, overall status, and individual metrics. It excludes credentials, repository identities, raw API responses, and configuration input. Private repository names must not be introduced through additional diagnostic fields.
 
 Activity definitions are `github-profile-contributions` and `selected-repository-activity`, tied to the normalized configuration scope. Stars and language bytes are current snapshots; commits, PRs, issues, and daily activity describe the activity period. Do not treat stars or language bytes as annual activity.

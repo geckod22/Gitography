@@ -17,14 +17,15 @@ Use identical names and meanings in CLI configuration and Action inputs.
 | `theme` | `github-dark`, `github-light` | `github-dark` | Base color palette |
 | `activity_style` | `calendar`, `pulse`, `firefly`, `garden`, `city`, `constellation` | `calendar` | Appearance of the requested Activity panel |
 | `activity_motion` | `animated`, `static` | `animated` | Motion for animated activity styles; calendar stays static |
+| `streak_period` | `last-year`, `all-time` | `last-year` | Streaks panel period; all-time requires profile scope and streaks in show |
 | `bg` | Six hexadecimal digits, without # | From theme | Background override |
 | `text` | Six hexadecimal digits, without # | From theme | Text override |
 | `accent` | Six hexadecimal digits, without # | From theme | Accent override |
 | `border` | Six hexadecimal digits, without # | From theme | Border override |
-| `show` | Ordered comma-separated IDs: `stars`, `commits`, `prs`, `issues`, `languages`, `activity` | `stars,commits,prs,issues` | Visible metrics/sections and their order |
+| `show` | Ordered comma-separated IDs: `stars`, `commits`, `prs`, `issues`, `languages`, `activity`, `streaks` | `stars,commits,prs,issues` | Visible metrics/sections and their order |
 | `title` | Plain text | Scope-specific title | Optional heading; never replaces the required scope/period label |
 
-`languages` and `activity` are composable sections, not additional commit-like counters. An overview-only default keeps the first card compact. Current dimensions, grouping, ordering, and the six-row language display limit are documented in [COMPOSITION.md](RENDERING.md) and [LANGUAGES.md](RENDERING.md); they are not configurable inputs.
+`languages`, `activity`, and `streaks` are composable sections, not additional commit-like counters. An overview-only default keeps the first card compact. Current dimensions, grouping, ordering, and the six-row language display limit are documented in [COMPOSITION.md](RENDERING.md) and [LANGUAGES.md](RENDERING.md); they are not configurable inputs.
 
 ## Selection and aggregation rules
 
@@ -43,7 +44,7 @@ These conservative defaults bound configuration size; they do not guarantee that
 
 - At most 20 distinct selected repositories and 20 excluded repository entries.
 - At most 20 excluded language names.
-- At most 6 distinct `show` entries; remove duplicate IDs while preserving order and reject unknown IDs. Require at least one visible element.
+- At most 7 distinct `show` entries; remove duplicate IDs while preserving order and reject unknown IDs. Require at least one visible element.
 - Custom titles: 1–80 Unicode code points after trimming outer whitespace. Escape for SVG output; never treat titles as markup.
 - Normalize valid hexadecimal colors to lowercase. Explicit overrides take precedence over the selected theme.
 - Reject unknown options. Pass language names such as C++ and C# as literal input values.

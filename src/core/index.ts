@@ -13,4 +13,8 @@ export type { LanguageShare } from './languages.ts';
 export { renderLanguages } from './render-languages.ts';
 
 export { renderCalendar } from './render-calendar.ts';
+export { renderStreaks } from './render-streaks.ts';
+export { activityStats } from './activity-stats.ts';
+export type { ActivityStats } from './activity-stats.ts';
+export type { ActivityHistory } from './results.ts';
 export { renderCard, cardSections } from './render-card.ts';

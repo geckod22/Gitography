@@ -1,5 +1,6 @@
 import type { NormalizedConfig } from './config.ts';
 import type { AccessPolicy } from './access.ts';
+import type { ActivityStats } from './activity-stats.ts';
 
 export const COLLECTION_ISSUES = {
   'not-requested': 'This metric was not requested.',
@@ -95,6 +96,7 @@ export function calendarValue(period: ActivityPeriod, counts: Readonly<Record<st
   return { days, total };
 }
 
+export interface ActivityHistory extends ActivityStats { from: string; to: string }
 export interface CollectedMetrics {
   stars: MetricResult<number>;
   commits: MetricResult<number>;
@@ -102,6 +104,7 @@ export interface CollectedMetrics {
   issues: MetricResult<number>;
   languages: MetricResult<LanguageBytes[]>;
   activity: MetricResult<CalendarValue>;
+  activityHistory?: MetricResult<ActivityHistory>;
 }
 export interface DataSnapshot {
   schemaVersion: 1;
@@ -123,7 +126,9 @@ export function createDataSnapshot(config: NormalizedConfig, policy: AccessPolic
       (policy.visibility === 'private-authorized' && policy.cache !== 'isolated-personal') ||
       (policy.visibility === 'public' && policy.cache !== 'public')) throw new Error('Snapshot access policy mismatch.');
   if (!Number.isFinite(Date.parse(period.to)) || Date.parse(period.to) > now.getTime()) throw new Error('Snapshot period is later than collection.');
-  const requested = config.show.map(section => metrics[section]);
+  const requested: MetricResult<unknown>[] = config.show.map(section => section === 'streaks'
+    ? config.streakPeriod === 'all-time' ? metrics.activityHistory ?? unavailableMetric(['not-requested']) : metrics.activity
+    : metrics[section]);
   for (const metric of Object.values(metrics)) {
     if (metric.provenance && Date.parse(metric.provenance.observedAt) > now.getTime()) throw new Error('Metric observation is later than snapshot collection.');
   }

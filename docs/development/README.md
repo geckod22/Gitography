@@ -38,6 +38,8 @@ Credentials and private-data policy are separate from visual configuration. The 
 
 ## Implementation references
 
+The optional Activity streak summary defaults to the existing 365-date calendar without new collection. Profile users can opt into historical summaries with `streak_period=all-time`, collecting validated yearly calendars with the same verified credential while keeping the visualization annual. See [summary rendering](RENDERING.md#streaks-panel) and [metric semantics](METRIC_CONTRACT.md).
+
 Activity rendering supports the default static calendar plus pulse, firefly, garden, city, and constellation styles with animated/static modes. All use the same collected calendar, scope, and dimensions; garden and city aggregate dates into Sunday-start weeks. See [activity rendering](RENDERING.md#activity-motion) and [local style generation](CLI.md#activity-styles). New rendering behavior still requires actual GitHub README verification in addition to offline tests.
 
 Use [AGENTS.md](../../AGENTS.md) for agent instructions and the English project-content policy. Shared option definitions are in [configuration](CONFIGURATION.md), metric semantics in [metric scopes](METRIC_CONTRACT.md), and completeness/timestamps/errors in [the data model](DATA_MODEL.md).

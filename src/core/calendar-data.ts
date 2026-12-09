@@ -5,6 +5,7 @@ import { collectionAccessPolicy } from './access.ts';
 import { profileCalendar, profileCollection } from './profile-response.ts';
 import { API_ORIGIN, createClient } from './github-client.ts';
 import { collectRepositoryActivity } from './repository-activity.ts';
+import { collectProfileHistory } from './profile-history.ts';
 
 const QUERY = `query Calendar($login: String!, $from: DateTime!, $to: DateTime!) {
  user(login: $login) { contributionsCollection(from: $from, to: $to) {
@@ -40,9 +41,12 @@ export async function collectCalendar(config: NormalizedConfig, options: {
     : collectionAccessPolicy(config, { environment: 'personal', includePrivate: false, evidence: config.scope === 'profile' ? {
       publicOnly: options.publicOnlyConfirmed === true, publicProfile: true, privateProfile: false, privateOwnedRepositories: false, verifiedRepositories: [],
     } : null });
+  const calendar = validatedCalendar ?? calendarValue(period, counts);
+  const history = config.streakPeriod === 'all-time' ? await collectProfileHistory(config, period, calendar, options) : null;
   const snapshot = createDataSnapshot(config, policy, clock(), {
     stars: unavailableMetric(['not-requested']), commits: unavailableMetric(['not-requested']), prs: unavailableMetric(['not-requested']), issues: unavailableMetric(['not-requested']), languages: unavailableMetric(['not-requested']),
-    activity: measuredMetric(validatedCalendar ?? calendarValue(period, counts), { source: config.scope === 'profile' && !options.demo ? 'graphql' : 'rest', observedAt: started.toISOString() }),
+    activity: measuredMetric(calendar, { source: config.scope === 'profile' && !options.demo ? 'graphql' : 'rest', observedAt: started.toISOString() }),
+    ...(history ? { activityHistory: measuredMetric(history, { source: 'graphql', observedAt: period.to }) } : {}),
   }, period);
   return snapshot;
 }

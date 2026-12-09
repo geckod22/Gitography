@@ -3,13 +3,14 @@ import type { DataSnapshot } from './results.ts';
 import { escapeSvg, renderOverview } from './render.ts';
 import { renderLanguages } from './render-languages.ts';
 import { renderCalendar } from './render-calendar.ts';
+import { renderStreaks } from './render-streaks.ts';
 
 // Consecutive counters share a panel; explicit section boundaries preserve show order.
 export function cardSections(config: NormalizedConfig): NormalizedConfig['show'][] {
   const sections: NormalizedConfig['show'][] = [];
   for (const item of config.show) {
     const previous = sections.at(-1);
-    if (item !== 'languages' && item !== 'activity' && previous && previous.every(key => key !== 'languages' && key !== 'activity')) previous.push(item);
+    if (item !== 'languages' && item !== 'activity' && item !== 'streaks' && previous && previous.every(key => key !== 'languages' && key !== 'activity' && key !== 'streaks')) previous.push(item);
     else sections.push([item]);
   }
   return sections;
@@ -20,6 +21,7 @@ export function renderCard(config: NormalizedConfig, snapshot: DataSnapshot, opt
     const sectionConfig = { ...config, show };
     return show[0] === 'languages' ? renderLanguages(sectionConfig, snapshot, options)
       : show[0] === 'activity' ? renderCalendar(sectionConfig, snapshot, options)
+      : show[0] === 'streaks' ? renderStreaks(sectionConfig, snapshot, options)
       : renderOverview(sectionConfig, snapshot, options);
   });
   // Keep existing standalone output, dimensions, and accessibility unchanged.
