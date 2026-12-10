@@ -3,6 +3,7 @@ import type { DataSnapshot } from './results.ts';
 import { languageShares } from './languages.ts';
 import { escapeSvg } from './render.ts';
 import { languageMotion } from './render-language-motion.ts';
+import { renderLanguageWorld } from './render-language-worlds.ts';
 
 const colors: Record<string, string> = { TypeScript: '3178c6', JavaScript: 'f1e05a', Python: '3572a5', Lua: '7070ee', HTML: 'e34c26', CSS: '886bd4', Rust: 'dea584', Go: '00add8', Other: '8b949e' };
 export function renderLanguages(config: NormalizedConfig, snapshot: DataSnapshot, options: { demo?: boolean } = {}): string {
@@ -12,9 +13,11 @@ export function renderLanguages(config: NormalizedConfig, snapshot: DataSnapshot
   const shares = metric.status === 'complete' ? languageShares(metric.value) : [];
   const compact = config.languageLayout === 'compact';
   const donut = config.languageLayout === 'donut';
-  const motion = shares.length ? languageMotion(config) : null;
+  const worldLayout = config.languageLayout === 'planetary' || config.languageLayout === 'ribbons';
+  const world = worldLayout && shares.length ? renderLanguageWorld(config, shares, name => colors[name] ?? config.colors.accent) : null;
+  const motion = !worldLayout && shares.length ? languageMotion(config) : null;
   const radial = donut || config.languageLayout === 'pie';
-  const height = shares.length ? radial ? 402 : compact ? 246 + Math.ceil(shares.length / 2) * 28 : 218 + shares.length * 39 : 260;
+  const height = shares.length ? worldLayout ? 500 : radial ? 402 : compact ? 246 + Math.ceil(shares.length / 2) * 28 : 218 + shares.length * 39 : 260;
   const { bg, text, accent, border } = config.colors;
   const nodes: string[] = [];
   const label = (x: number, y: number, value: string, size = 12, color = text, weight = 400): void => {
@@ -27,6 +30,7 @@ export function renderLanguages(config: NormalizedConfig, snapshot: DataSnapshot
   label(24, 62, `@${config.username}`, 13);
   label(24, 89, scope, 12, accent, 600);
   label(24, 110, 'Current language bytes · Forks excluded');
+  if (world) nodes.push(world.svg);
   if (compact && shares.length) {
     const total = shares.reduce((sum, item) => sum + item.bytes, 0);
     let offset = 0;
@@ -77,7 +81,7 @@ export function renderLanguages(config: NormalizedConfig, snapshot: DataSnapshot
     });
     if (motion) nodes.push(motion.center);
   }
-  if (!compact && !radial) shares.forEach((item, index) => {
+  if (!compact && !radial && !worldLayout) shares.forEach((item, index) => {
     const y = 139 + index * 39;
     label(24, y, [...item.name].length > 30 ? `${[...item.name].slice(0, 29).join('')}…` : item.name, 12, text, 600);
     label(500, y, `${item.percentage.toFixed(1)}%`, 12);
@@ -95,5 +99,5 @@ export function renderLanguages(config: NormalizedConfig, snapshot: DataSnapshot
   label(24, footer + 18, 'Bytes describe repositories, not time or personal authorship.', 10);
   const privateNote = snapshot.visibility === 'private-authorized' ? 'Private data enabled' : '';
   label(24, footer + 37, [options.demo ? 'Sample data' : 'Gitography', privateNote, metric.status !== 'complete' ? 'Incomplete data' : null].filter(Boolean).join(' · '), 10, accent, 600);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. Current repository language bytes. Forks excluded. ${privateNote} ${shares.map(item => `${item.name}: ${item.percentage.toFixed(1)}%`).join('. ')} ${metric.status === 'complete' ? '' : 'Percentages unavailable because collection is incomplete.'}${motion?.description ?? ''}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join('')}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. Current repository language bytes. Forks excluded. ${privateNote} ${shares.map(item => `${item.name}: ${item.percentage.toFixed(1)}%`).join('. ')} ${metric.status === 'complete' ? '' : 'Percentages unavailable because collection is incomplete.'}${motion?.description ?? world?.description ?? ''}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join('')}</g></svg>`;
 }

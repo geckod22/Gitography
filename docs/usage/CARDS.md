@@ -54,7 +54,7 @@ Use `language_layout: donut` for an annular chart with a legend alongside it. Ea
 
 Use `language_layout: pie` for a pie chart with a side legend. Each slice represents the same byte share shown by the other layouts.
 
-All four layouts use the same byte shares, colors, filters, and up to six displayed entries, including `Other` when needed. They are static by default and work in either theme, alone or with other sections. The option only affects languages already included in `show`; it does not request additional data. See the [examples](../../examples/README.md#compact-languages).
+All six layouts use the same byte shares, colors, filters, and up to six displayed entries, including `Other` when needed. They are static by default and work in either theme, alone or with other sections. The option only affects languages already included in `show`; it does not request additional data. See the [examples](../../examples/README.md#compact-languages).
 
 ### Animated Donut
 
@@ -71,11 +71,11 @@ with:
 
 Orbit loops every 14 seconds. Fill reveals the ring over 4.8 seconds, holds the complete chart, then fades and restarts in a 12-second loop. Fill's center shows animation progress; the legend always shows actual byte shares. These effects do not represent changes in language usage over time.
 
-Omit `language_motion`, or use `static`, for a still chart. Orbit requires the Donut layout; Fill works with all four layouts. This option does not add languages to `show`, change collection, or affect `activity_motion`. Reduced-motion viewers receive the full static chart, with 100% in the Donut center. Empty or incomplete language data has no animation. See [animated examples](../../examples/README.md#animated-donut).
+Omit `language_motion`, or use `static`, for a still chart. Orbit requires Donut; Fill supports Bars, Compact, Donut and Pie. Planetary and Ribbons use `animated` instead. This option does not add languages to `show`, change collection, or affect `activity_motion`. Reduced-motion viewers receive the full static chart, with 100% in the Donut center. Empty or incomplete language data has no animation. See [animated examples](../../examples/README.md#animated-donut).
 
 ### Fill for Bars, Compact and Pie
 
-Set `language_motion: fill` with any `language_layout`:
+Set `language_motion: fill` with `language_layout: bars`, `compact`, `donut`, or `pie`:
 
 ```yaml
 with:
@@ -96,6 +96,25 @@ All use the same 12-second cycle: reveal over 4.8 seconds, hold the complete cha
 Languages measure repository code bytes, not personal authorship, proficiency, or time spent coding. Forks are excluded from language aggregation. Use exclude_languages: HTML,CSS to remove languages before calculating percentages. Cards display up to six rows, combining smaller languages into Other when needed. Empty data is labeled explicitly.
 
 The calendar uses Sunday-start weeks, marks today as partial with an outlined cell, and colors activity relative to the largest day count. A genuine zero-activity period is different from unavailable data. Selected-repository calendars count commits plus opened PRs/issues; they do not reproduce the GitHub profile calendar.
+
+### Planetary system and Ribbons
+
+Use `language_layout: planetary` for a small planetary system, or `language_layout: ribbons` for flowing bands. Set `language_motion: animated` to enable their motion:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  show: languages
+  language_layout: planetary
+  language_motion: animated
+  output: assets/languages.svg
+```
+
+In Planetary, each language is a planet whose **area** is proportional to its repository byte share. Orbital radius, speed, direction, the central star and background stars are decorative; they do not represent activity or additional metrics.
+
+In Ribbons, each band's **thickness** is proportional to its byte share. The bands share a traveling wave, preserving their proportions. The 12-second wave is decorative and does not show changes in language usage over time.
+
+Both keep the same language filters, `Other` grouping, percentage legend, scope and visibility notices. They work alone or with other sections. Use `language_motion: static` or omit it for still scenes. Reduced-motion viewers receive complete static scenes. Empty or incomplete data has no planets, ribbons or animation. These layouts support only `static` and `animated`; other motion combinations are rejected. See [Planetary](../../examples/README.md#planetary-system) and [Ribbons examples](../../examples/README.md#flowing-ribbons).
 
 ### Light flow on Bars and Compact
 

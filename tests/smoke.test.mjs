@@ -97,6 +97,20 @@ test('the bundled CLI generates Flow for bars and compact', () => {
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
+test('the bundled CLI generates static and animated Planetary and Ribbons cards', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-language-worlds-'));
+  try {
+    for (const layout of ['planetary', 'ribbons']) for (const motion of ['static', 'animated']) {
+      const output = join(directory, `${layout}-${motion}.svg`);
+      execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=languages', `--language_layout=${layout}`, `--language_motion=${motion}`, `--output=${output}`]);
+      const svg = readFileSync(output, 'utf8');
+      assert.match(svg, /width="580" height="500"/);
+      assert.match(svg, /TypeScript: 56.0%/);
+      assert.equal(svg.includes('<style>'), motion === 'animated');
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test('the Action bundle rejects execution without runner context', () => {
   const result = spawnSync(process.execPath, [action], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'false' } });
   assert.equal(result.status, 1);

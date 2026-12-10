@@ -15,8 +15,8 @@ Use identical names and meanings in CLI configuration and Action inputs.
 | `exclude_languages` | Comma-separated GitHub language names | Empty | Remove languages from byte totals and percentage denominators |
 | `period` | `last-year` | `last-year` | Exactly 365 UTC calendar dates including partial today |
 | `theme` | `github-dark`, `github-light` | `github-dark` | Base color palette |
-| `language_layout` | `bars`, `compact`, `donut`, `pie` | `bars` | Layout of the requested Languages panel; does not add it to show |
-| `language_motion` | `static`, `orbit`, `fill`, `flow` | `static` | Fill for any layout; Orbit for Donut; Flow for Bars/Compact; does not add languages to show |
+| `language_layout` | `bars`, `compact`, `donut`, `pie`, `planetary`, `ribbons` | `bars` | Layout of the requested Languages panel; does not add it to show |
+| `language_motion` | `static`, `orbit`, `fill`, `flow`, `animated` | `static` | Fill for Bars/Compact/Donut/Pie; Orbit for Donut; Flow for Bars/Compact; animated for Planetary/Ribbons |
 | `activity_style` | `calendar`, `pulse`, `firefly`, `garden`, `city`, `constellation` | `calendar` | Appearance of the requested Activity panel |
 | `activity_motion` | `animated`, `static` | `animated` | Motion for animated activity styles; calendar stays static |
 | `streak_period` | `last-year`, `all-time` | `last-year` | Streaks panel period; all-time requires profile scope and streaks in show |

@@ -15,8 +15,8 @@ The Action uses the same names, values, and defaults as the shared schema in `sr
 | `exclude_languages` | Empty | Exclude supported language names before calculating shares |
 | `period` | `last-year` | Exactly 365 UTC dates, including partial today |
 | `theme` | `github-dark` | Shared dark/light palette |
-| `language_layout` | `bars` | Bars, compact segmented bar with a two-column legend, or donut/pie with a side legend; only affects a requested Languages panel |
-| `language_motion` | `static` | Static/fill for any language layout, orbit for Donut, or flow for Bars/Compact; does not add languages to show |
+| `language_layout` | `bars` | Bars, Compact, Donut, Pie, Planetary or Ribbons; only affects a requested Languages panel |
+| `language_motion` | `static` | Static for all; fill for Bars/Compact/Donut/Pie; orbit for Donut; flow for Bars/Compact; animated for Planetary/Ribbons; does not add languages to show |
 | `activity_style` | `calendar` | Calendar, pulse, firefly, garden, city, or constellation appearance; only affects a requested Activity panel |
 | `activity_motion` | `animated` | Animated or static activity; calendar remains static |
 | `streak_period` | `last-year` | Streaks panel period; all-time profile cards collect yearly calendars with the same verified credential |

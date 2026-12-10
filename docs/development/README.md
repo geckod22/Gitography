@@ -11,11 +11,7 @@ Direct development dependencies are pinned. Keep `package-lock.json`; there are 
 
 ## Commands
 
-Bars and Compact additionally support `language_motion=flow`, an 8-second decorative reflection over the complete static bars. Flow is rejected for circular layouts and uses no additional collection. See [language rendering](RENDERING.md#languages-and-calendar).
-
-All language layouts optionally support `language_motion=fill`; Donut also supports `orbit`. Motion defaults to `static`. Only Donut Fill has a center counter for animation progress, independently of the byte shares in the legend. Animations retain a complete static fallback and use no additional collection. See [language rendering](RENDERING.md#languages-and-calendar).
-
-Language cards support the default `bars` layout, an optional `language_layout=compact` segmented bar with a two-column legend, and `language_layout=donut` or `language_layout=pie` with a side legend. All reuse the same collection and byte-share calculations. See [rendering](RENDERING.md#languages-and-calendar) and [local generation](CLI.md#language-layouts).
+Language cards support `bars` (default), `compact`, `donut`, `pie`, `planetary`, and `ribbons`. Motion defaults to `static`. Fill supports Bars/Compact/Donut/Pie; Orbit supports Donut; Flow supports Bars/Compact; `animated` supports Planetary/Ribbons. Only Donut Fill has a progress counter. Planet areas and ribbon thicknesses represent byte shares; orbit geometry, traveling waves and moving reflections are decorative. All layouts reuse the same collection, filters, visibility notices and composition, with complete static/reduced-motion fallbacks. See [rendering](RENDERING.md#languages-and-calendar) and [local generation](CLI.md#language-layouts).
 
 | Command | Purpose |
 |---|---|

@@ -27,9 +27,11 @@ node src/node/cli.ts --demo --username=example --show=languages --language_layou
 node src/node/cli.ts --demo --username=example --show=languages --language_layout=pie --language_motion=fill --output=.cache/languages-pie-fill.svg
 node src/node/cli.ts --demo --username=example --show=languages --language_layout=bars --language_motion=flow --output=.cache/languages-bars-flow.svg
 node src/node/cli.ts --demo --username=example --show=languages --language_layout=compact --language_motion=flow --output=.cache/languages-compact-flow.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=planetary --language_motion=animated --output=.cache/languages-planetary.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=ribbons --language_motion=animated --output=.cache/languages-ribbons.svg
 ```
 
-`language_motion` defaults to `static`; `fill` supports all four language layouts, while `orbit` requires `language_layout=donut`. It does not add Languages to `show` or affect Activity motion. Only Donut Fill has a center counter for animation progress; percentage labels retain actual byte shares. All animations have a reduced-motion static fallback. See [rendering](RENDERING.md#languages-and-calendar).
+`language_motion` defaults to `static`; `fill` supports Bars, Compact, Donut and Pie, while `orbit` requires Donut. Planetary and Ribbons support `static` or `animated`; unsupported layout/motion pairs are rejected. Motion does not add Languages to `show` or affect Activity motion. Only Donut Fill has a center counter for animation progress; percentage labels retain actual byte shares. All animations have a reduced-motion static fallback. See [rendering](RENDERING.md#languages-and-calendar).
 
 Use `language_motion=flow` for an 8-second reflection across Bars or Compact. The complete base geometry remains visible, and the light does not encode metric changes. Other layouts reject Flow. It supports the same static/reduced-motion fallback and does not request additional data.
 

@@ -11,8 +11,8 @@ export const CONFIG_SCHEMA = {
   exclude_languages: { description: 'Languages excluded from byte totals', default: '', limit: 20 },
   period: { description: '365 UTC dates including partial today', default: 'last-year', values: ['last-year'] },
   theme: { description: 'Base color palette', default: 'github-dark', values: ['github-dark', 'github-light'] },
-  language_layout: { description: 'Language panel layout', default: 'bars', values: ['bars', 'compact', 'donut', 'pie'] },
-  language_motion: { description: 'Language panel animation', default: 'static', values: ['static', 'orbit', 'fill', 'flow'] },
+  language_layout: { description: 'Language panel layout', default: 'bars', values: ['bars', 'compact', 'donut', 'pie', 'planetary', 'ribbons'] },
+  language_motion: { description: 'Language panel animation', default: 'static', values: ['static', 'orbit', 'fill', 'flow', 'animated'] },
   activity_style: { description: 'Activity panel appearance', default: 'calendar', values: ['calendar', 'pulse', 'firefly', 'garden', 'city', 'constellation'] },
   activity_motion: { description: 'Activity animation mode', default: 'animated', values: ['animated', 'static'] },
   streak_period: { description: 'Streaks panel period', default: 'last-year', values: ['last-year', 'all-time'] },
@@ -98,6 +98,9 @@ export function normalizeConfiguration(input: Readonly<Record<string, unknown>>)
   const languageMotion = choice('language_motion', values.language_motion ?? CONFIG_SCHEMA.language_motion.default, CONFIG_SCHEMA.language_motion.values);
   if (languageMotion === 'orbit' && languageLayout !== 'donut') fail('language_motion', 'Orbit requires language_layout=donut.');
   if (languageMotion === 'flow' && languageLayout !== 'bars' && languageLayout !== 'compact') fail('language_motion', 'Flow requires language_layout=bars or compact.');
+  const worldLayout = languageLayout === 'planetary' || languageLayout === 'ribbons';
+  if (languageMotion === 'animated' && !worldLayout) fail('language_motion', 'Animated language motion requires language_layout=planetary or ribbons.');
+  if (languageMotion === 'fill' && worldLayout) fail('language_motion', 'Fill supports language_layout=bars, compact, donut or pie.');
   const activityStyle = choice('activity_style', values.activity_style ?? CONFIG_SCHEMA.activity_style.default, CONFIG_SCHEMA.activity_style.values);
   const activityMotion = choice('activity_motion', values.activity_motion ?? CONFIG_SCHEMA.activity_motion.default, CONFIG_SCHEMA.activity_motion.values);
   const streakPeriod = choice('streak_period', values.streak_period ?? CONFIG_SCHEMA.streak_period.default, CONFIG_SCHEMA.streak_period.values);

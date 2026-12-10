@@ -120,6 +120,26 @@ Use `language_motion: flow` with `language_layout: bars` or `compact`. A reflect
 
 See [Flow setup](../docs/usage/CARDS.md#light-flow-on-bars-and-compact).
 
+## Planetary system
+
+Use `language_layout: planetary` with `language_motion: animated`. Planet **area** represents the repository byte share; orbit radius, speed, direction, the central star and background stars are decorative. The same filters, grouping and percentage legend apply. These are fictional examples.
+
+![Sample Planetary languages in the dark theme](languages-planetary-dark.svg)
+
+![Sample Planetary languages in the light theme](languages-planetary-light.svg)
+
+Omit motion or use `language_motion: static` for a still scene: [dark](languages-planetary-static-dark.svg), [light](languages-planetary-static-light.svg). Reduced-motion viewers receive the static scene automatically. See [setup](../docs/usage/CARDS.md#planetary-system-and-ribbons).
+
+## Flowing ribbons
+
+Use `language_layout: ribbons` with `language_motion: animated`. Band **thickness** represents the byte share. A shared traveling wave preserves proportions; it does not represent language history. Names and percentage labels stay fixed. These are fictional examples.
+
+![Sample Ribbons languages in the dark theme](languages-ribbons-dark.svg)
+
+![Sample Ribbons languages in the light theme](languages-ribbons-light.svg)
+
+Omit motion or use `language_motion: static` for still bands: [dark](languages-ribbons-static-dark.svg), [light](languages-ribbons-static-light.svg). Reduced-motion viewers receive the static scene automatically. See [setup](../docs/usage/CARDS.md#planetary-system-and-ribbons).
+
 ## Activity calendar
 
 These fictional calendars use exactly 365 UTC dates and mark today as partial. Real profile contribution calendars and selected-repository activity have different definitions.

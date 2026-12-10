@@ -6,6 +6,8 @@ Notable changes to Gitography are documented here. Entries focus on user-facing 
 
 ### Added
 
+- `planetary` and `ribbons` language layouts, with static scenes or optional `language_motion: animated`, proportional planet areas/ribbon thicknesses, and reduced-motion fallbacks.
+
 - Optional `language_motion: flow` for a decorative reflection across Bars and Compact, preserving the complete chart and supporting reduced-motion/static fallbacks.
 
 - `language_motion: fill` for Bars, Compact and Pie, retaining fixed percentage labels and complete static/reduced-motion fallbacks.

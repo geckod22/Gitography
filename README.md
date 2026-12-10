@@ -16,7 +16,7 @@ These examples use **fictional sample data**, not live statistics.
   <img alt="Sample Gitography statistics, languages, and activity calendar" src="examples/composed-light.svg" width="580">
 </picture>
 
-The activity calendar can also be animated. Here is **Constellation**, where active days become stars:
+**Languages and Activity can also be animated.** Here is **Constellation** for Activity, where active days become stars:
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="examples/constellation-dark.svg">
@@ -24,7 +24,15 @@ The activity calendar can also be animated. Here is **Constellation**, where act
   <img alt="Sample animated Gitography constellation with stars representing active days" src="examples/constellation-light.svg" width="580">
 </picture>
 
-Other animations include **Pulse**, **Firefly**, **Garden**, and **City**. Explore all five styles, individual cards, and both themes in the [examples gallery](examples/README.md). See [activity appearance](docs/usage/CARDS.md#animated-activity) to choose a style or use a static version.
+For Languages, **Bars with Fill** gradually reveals each bar while percentage labels stay fixed at the actual byte shares:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="examples/languages-bars-fill-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="examples/languages-bars-fill-light.svg">
+  <img alt="Sample animated Gitography language bars filling to their repository byte shares" src="examples/languages-bars-fill-light.svg" width="580">
+</picture>
+
+Explore all layouts, animations, individual cards, and both themes in the [examples gallery](examples/README.md). See [activity appearance](docs/usage/CARDS.md#animated-activity) and [language appearance](docs/usage/CARDS.md#language-layouts) to choose a style or use a static version.
 
 ## Use the GitHub Action
 
@@ -126,8 +134,8 @@ For a GitHub profile README, place the workflow and image in your `YOUR_USERNAME
 | `title` | `My GitHub activity` | Set a plain-text heading |
 | `accent` | `58a6ff` | Override a color with six hexadecimal digits, without `#` |
 | `exclude_languages` | `HTML,CSS` | Remove languages before calculating percentages |
-| `language_layout` | `donut` | Choose `bars` (default), `compact` with a segmented bar, or `donut`/`pie` with a side legend |
-| `language_motion` | `flow` | `static` (default)/`fill` for any layout, `orbit` for Donut, or `flow` for Bars/Compact; see [language animations](docs/usage/CARDS.md#light-flow-on-bars-and-compact) |
+| `language_layout` | `planetary` | Choose `bars` (default), `compact`, `donut`, `pie`, `planetary`, or `ribbons` |
+| `language_motion` | `animated` | `static` (default); `fill` for Bars/Compact/Donut/Pie; `orbit` for Donut; `flow` for Bars/Compact; `animated` for Planetary/Ribbons; see [language appearance](docs/usage/CARDS.md#language-layouts) |
 | `output` | `assets/gitography.svg` | Choose a path inside the checked-out repository |
 
 See the [Action input reference](docs/usage/ACTION.md), [shared configuration](docs/usage/ACTION.md), and [composition guide](docs/usage/CARDS.md) for defaults, limits, and other color options. Generate two files with different themes to use the theme-aware embedding shown in the [gallery](examples/README.md).

@@ -41,8 +41,8 @@ var CONFIG_SCHEMA = {
   exclude_languages: { description: "Languages excluded from byte totals", default: "", limit: 20 },
   period: { description: "365 UTC dates including partial today", default: "last-year", values: ["last-year"] },
   theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
-  language_layout: { description: "Language panel layout", default: "bars", values: ["bars", "compact", "donut", "pie"] },
-  language_motion: { description: "Language panel animation", default: "static", values: ["static", "orbit", "fill", "flow"] },
+  language_layout: { description: "Language panel layout", default: "bars", values: ["bars", "compact", "donut", "pie", "planetary", "ribbons"] },
+  language_motion: { description: "Language panel animation", default: "static", values: ["static", "orbit", "fill", "flow", "animated"] },
   activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly", "garden", "city", "constellation"] },
   activity_motion: { description: "Activity animation mode", default: "animated", values: ["animated", "static"] },
   streak_period: { description: "Streaks panel period", default: "last-year", values: ["last-year", "all-time"] },
@@ -105,6 +105,9 @@ function normalizeConfiguration(input) {
   const languageMotion2 = choice("language_motion", values.language_motion ?? CONFIG_SCHEMA.language_motion.default, CONFIG_SCHEMA.language_motion.values);
   if (languageMotion2 === "orbit" && languageLayout !== "donut") fail("language_motion", "Orbit requires language_layout=donut.");
   if (languageMotion2 === "flow" && languageLayout !== "bars" && languageLayout !== "compact") fail("language_motion", "Flow requires language_layout=bars or compact.");
+  const worldLayout = languageLayout === "planetary" || languageLayout === "ribbons";
+  if (languageMotion2 === "animated" && !worldLayout) fail("language_motion", "Animated language motion requires language_layout=planetary or ribbons.");
+  if (languageMotion2 === "fill" && worldLayout) fail("language_motion", "Fill supports language_layout=bars, compact, donut or pie.");
   const activityStyle = choice("activity_style", values.activity_style ?? CONFIG_SCHEMA.activity_style.default, CONFIG_SCHEMA.activity_style.values);
   const activityMotion = choice("activity_motion", values.activity_motion ?? CONFIG_SCHEMA.activity_motion.default, CONFIG_SCHEMA.activity_motion.values);
   const streakPeriod = choice("streak_period", values.streak_period ?? CONFIG_SCHEMA.streak_period.default, CONFIG_SCHEMA.streak_period.values);
@@ -1387,6 +1390,85 @@ function languageMotion(config) {
   return result;
 }
 
+// src/core/render-language-worlds.ts
+function label(config, x, y, value, size = 12, weight = 400, anchor = "start") {
+  return `<text x="${x}" y="${y}" fill="#${config.colors.text}" font-size="${size}" font-weight="${weight}" text-anchor="${anchor}">${escapeSvg(value)}</text>`;
+}
+function legend(config, shares, color, planetary2) {
+  return shares.map((share, index) => {
+    const x = planetary2 ? 286 : 24 + index % 2 * 274;
+    const y = planetary2 ? 174 + index * 31 : 350 + Math.floor(index / 2) * 27;
+    const limit = planetary2 ? 24 : 20;
+    const name = [...share.name].length > limit ? `${[...share.name].slice(0, limit - 1).join("")}\u2026` : share.name;
+    return `<circle cx="${x + 5}" cy="${y - 4}" r="5" fill="#${color(share.name)}"/>${label(config, x + (planetary2 ? 20 : 19), y, name, 12, 600)}${label(config, planetary2 ? 548 : x + 258, y, `${share.percentage.toFixed(1)}%`, 12, 400, "end")}`;
+  }).join("");
+}
+function planetary(config, shares, color) {
+  const total = shares.reduce((sum, share) => sum + share.bytes, 0);
+  const animated = config.languageMotion === "animated";
+  const { accent, border, text } = config.colors;
+  const nodes = [`<circle cx="150" cy="250" r="122" fill="#${accent}" opacity=".035" aria-hidden="true"/>`];
+  for (let index = 0; index < 22; index++) nodes.push(`<circle cx="${35 + index * 73 % 230}" cy="${137 + index * 53 % 225}" r="${index % 3 === 0 ? 1.1 : 0.65}" fill="#${text}" opacity=".22" aria-hidden="true"/>`);
+  const phases = [24, 145, 258, 69, 194, 317];
+  const outerOrbit = Math.min(104, 126 - 27 * Math.sqrt((shares[0]?.bytes ?? 0) / total));
+  shares.forEach((_, index) => nodes.push(`<circle cx="150" cy="250" r="${outerOrbit - index * 16}" fill="none" stroke="#${border}" aria-hidden="true"/>`));
+  nodes.push(`<g aria-hidden="true"><circle cx="150" cy="250" r="18" fill="#${accent}" opacity=".08"/><circle cx="150" cy="250" r="11" fill="#${accent}" opacity=".15"/><circle cx="150" cy="250" r="7" fill="#${accent}"/></g>`);
+  const rules = [];
+  shares.forEach((share, index) => {
+    const orbit = outerOrbit - index * 16;
+    const angle = (phases[index] ?? 0) * Math.PI / 180;
+    const x = 150 + orbit * Math.cos(angle), y = 250 + orbit * Math.sin(angle);
+    const radius = 27 * Math.sqrt(share.bytes / total);
+    const name = `language-planetary-body-${index}`;
+    if (animated) rules.push(`.${name}{transform-origin:150px 250px;animation:language-planetary-orbit ${38 + index * 7}s linear infinite}`);
+    nodes.push(`<g class="language-planetary-body ${name}" data-planet-bytes="${share.bytes}" data-orbit-radius="${orbit}"><title>${escapeSvg(share.name)}: ${share.percentage.toFixed(1)}%</title><circle cx="${x}" cy="${y}" r="${radius}" fill="#${color(share.name)}"/><circle cx="${x - radius * 0.28}" cy="${y - radius * 0.3}" r="${radius * 0.43}" fill="#ffffff" opacity=".2"/><circle cx="${x}" cy="${y}" r="${radius}" fill="none" stroke="#${text}" stroke-opacity=".16" stroke-width=".7"/></g>`);
+  });
+  if (animated) nodes.push(`<style>@keyframes language-planetary-orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}${rules.join("")}@media(prefers-reduced-motion:reduce){.language-planetary-body{animation:none;transform:none}}</style>`);
+  nodes.push(legend(config, shares, color, true), label(config, 24, 390, "Planet area = byte share \xB7 Orbits and speed are decorative", 10));
+  return { svg: nodes.join(""), description: " Planet areas represent repository byte shares. Orbit radii, speed, direction, central star and background stars are decorative. Reduced motion shows the complete static scene." };
+}
+function ribbonPath(top, bottom, phase) {
+  const points = Array.from({ length: 9 }, (_, index) => {
+    const angle = phase + index * Math.PI / 2;
+    return { x: 24 + index * 66.5, y: 12 * Math.sin(angle), slope: 12 * Math.cos(angle) * 4 * Math.PI / 532 };
+  });
+  const n = (value) => value.toFixed(3);
+  let path = `M24 ${n(top + (points[0]?.y ?? 0))}`;
+  for (let index = 1; index < points.length; index++) {
+    const a = points[index - 1], b = points[index];
+    if (!a || !b) throw new Error("Invalid ribbon geometry.");
+    path += `C${n(a.x + 66.5 / 3)} ${n(top + a.y + a.slope * 66.5 / 3)} ${n(b.x - 66.5 / 3)} ${n(top + b.y - b.slope * 66.5 / 3)} ${n(b.x)} ${n(top + b.y)}`;
+  }
+  path += `L556 ${n(bottom + (points[8]?.y ?? 0))}`;
+  for (let index = points.length - 1; index > 0; index--) {
+    const a = points[index], b = points[index - 1];
+    if (!a || !b) throw new Error("Invalid ribbon geometry.");
+    path += `C${n(a.x - 66.5 / 3)} ${n(bottom + a.y - a.slope * 66.5 / 3)} ${n(b.x + 66.5 / 3)} ${n(bottom + b.y + b.slope * 66.5 / 3)} ${n(b.x)} ${n(bottom + b.y)}`;
+  }
+  return path + "Z";
+}
+function ribbons(config, shares, color) {
+  const total = shares.reduce((sum, share) => sum + share.bytes, 0);
+  const animated = config.languageMotion === "animated";
+  const bands = (moving, measured) => {
+    let offset = 151;
+    return shares.map((share, index) => {
+      const top = offset;
+      const bottom = index === shares.length - 1 ? 305 : top + 154 * share.bytes / total;
+      offset = bottom;
+      const path = ribbonPath(top, bottom, 0);
+      const phases = moving ? [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2, 2 * Math.PI].map((phase) => ribbonPath(top, bottom, phase)) : [];
+      const measurement = measured ? ` data-ribbon-bytes="${share.bytes}" data-ribbon-top="${top}" data-ribbon-bottom="${bottom}"` : "";
+      return `<path d="${path}" fill="#${color(share.name)}"${measurement}><title>${escapeSvg(share.name)}: ${share.percentage.toFixed(1)}%</title>${moving ? `<animate attributeName="d" values="${phases.join(";")}" dur="12s" repeatCount="indefinite" calcMode="linear" keyTimes="0;.25;.5;.75;1"/>` : ""}</path>`;
+    }).join("");
+  };
+  const chart = animated ? `<g class="language-ribbons-moving">${bands(true, true)}</g><g class="language-ribbons-still" display="none" aria-hidden="true">${bands(false, false)}</g><style>@media(prefers-reduced-motion:reduce){.language-ribbons-moving{display:none}.language-ribbons-still{display:inline}}</style>` : bands(false, true);
+  return { svg: chart + legend(config, shares, color, false) + label(config, 24, 328, "Ribbon thickness = byte share \xB7 The wave is decorative", 10), description: " Ribbon thickness represents repository byte shares. A shared traveling wave preserves proportions; movement is decorative, not a history of language usage. Reduced motion shows the complete static scene." };
+}
+function renderLanguageWorld(config, shares, color) {
+  return config.languageLayout === "planetary" ? planetary(config, shares, color) : ribbons(config, shares, color);
+}
+
 // src/core/render-languages.ts
 var colors = { TypeScript: "3178c6", JavaScript: "f1e05a", Python: "3572a5", Lua: "7070ee", HTML: "e34c26", CSS: "886bd4", Rust: "dea584", Go: "00add8", Other: "8b949e" };
 function renderLanguages(config, snapshot, options = {}) {
@@ -1395,21 +1477,24 @@ function renderLanguages(config, snapshot, options = {}) {
   const shares = metric.status === "complete" ? languageShares(metric.value) : [];
   const compact = config.languageLayout === "compact";
   const donut = config.languageLayout === "donut";
-  const motion = shares.length ? languageMotion(config) : null;
+  const worldLayout = config.languageLayout === "planetary" || config.languageLayout === "ribbons";
+  const world = worldLayout && shares.length ? renderLanguageWorld(config, shares, (name) => colors[name] ?? config.colors.accent) : null;
+  const motion = !worldLayout && shares.length ? languageMotion(config) : null;
   const radial = donut || config.languageLayout === "pie";
-  const height = shares.length ? radial ? 402 : compact ? 246 + Math.ceil(shares.length / 2) * 28 : 218 + shares.length * 39 : 260;
+  const height = shares.length ? worldLayout ? 500 : radial ? 402 : compact ? 246 + Math.ceil(shares.length / 2) * 28 : 218 + shares.length * 39 : 260;
   const { bg, text, accent, border } = config.colors;
   const nodes = [];
-  const label = (x, y, value, size = 12, color = text, weight = 400) => {
+  const label2 = (x, y, value, size = 12, color = text, weight = 400) => {
     nodes.push(`<text x="${x}" y="${y}" fill="#${color}" font-size="${size}" font-weight="${weight}">${escapeSvg(value)}</text>`);
   };
   const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
   const title = config.title === "GitHub profile" || config.title === "Selected repositories" ? "Repository languages" : config.title;
   nodes.push(`<rect x=".5" y=".5" width="579" height="${height - 1}" rx="16" fill="#${bg}" stroke="#${border}"/>`);
-  label(24, 37, [...title].length > 26 ? `${[...title].slice(0, 25).join("")}\u2026` : title, 20, text, 600);
-  label(24, 62, `@${config.username}`, 13);
-  label(24, 89, scope, 12, accent, 600);
-  label(24, 110, "Current language bytes \xB7 Forks excluded");
+  label2(24, 37, [...title].length > 26 ? `${[...title].slice(0, 25).join("")}\u2026` : title, 20, text, 600);
+  label2(24, 62, `@${config.username}`, 13);
+  label2(24, 89, scope, 12, accent, 600);
+  label2(24, 110, "Current language bytes \xB7 Forks excluded");
+  if (world) nodes.push(world.svg);
   if (compact && shares.length) {
     const total = shares.reduce((sum, item) => sum + item.bytes, 0);
     let offset = 0;
@@ -1429,7 +1514,7 @@ function renderLanguages(config, snapshot, options = {}) {
       const y = 185 + Math.floor(index / 2) * 28;
       nodes.push(`<circle cx="${x + 5}" cy="${y - 4}" r="5" fill="#${colors[item.name] ?? accent}"/>`);
       const name = [...item.name].length > 20 ? `${[...item.name].slice(0, 19).join("")}\u2026` : item.name;
-      label(x + 19, y, name, 12, text, 600);
+      label2(x + 19, y, name, 12, text, 600);
       nodes.push(`<text x="${x + 258}" y="${y}" fill="#${text}" font-size="12" text-anchor="end">${item.percentage.toFixed(1)}%</text>`);
     });
   }
@@ -1449,15 +1534,15 @@ function renderLanguages(config, snapshot, options = {}) {
       const y = 154 + index * 27;
       nodes.push(`<circle cx="269" cy="${y - 4}" r="5" fill="#${colors[item.name] ?? accent}"/>`);
       const name = [...item.name].length > 24 ? `${[...item.name].slice(0, 23).join("")}\u2026` : item.name;
-      label(283, y, name, 12, text, 600);
+      label2(283, y, name, 12, text, 600);
       nodes.push(`<text x="548" y="${y}" fill="#${text}" font-size="12" text-anchor="end">${item.percentage.toFixed(1)}%</text>`);
     });
     if (motion) nodes.push(motion.center);
   }
-  if (!compact && !radial) shares.forEach((item, index) => {
+  if (!compact && !radial && !worldLayout) shares.forEach((item, index) => {
     const y = 139 + index * 39;
-    label(24, y, [...item.name].length > 30 ? `${[...item.name].slice(0, 29).join("")}\u2026` : item.name, 12, text, 600);
-    label(500, y, `${item.percentage.toFixed(1)}%`, 12);
+    label2(24, y, [...item.name].length > 30 ? `${[...item.name].slice(0, 29).join("")}\u2026` : item.name, 12, text, 600);
+    label2(500, y, `${item.percentage.toFixed(1)}%`, 12);
     nodes.push(`<rect x="24" y="${y + 9}" width="532" height="7" rx="3" fill="#${border}"/>`);
     if (item.percentage > 0) {
       const bar = `<rect x="24" y="${y + 9}" width="${(532 * item.percentage / 100).toFixed(2)}" height="7" rx="3" fill="#${colors[item.name] ?? accent}"/>`;
@@ -1465,14 +1550,14 @@ function renderLanguages(config, snapshot, options = {}) {
     }
   });
   if (motion) nodes.push(motion.extra);
-  if (!shares.length) label(24, 145, metric.status === "complete" ? "No language bytes after filters" : "Language percentages unavailable");
+  if (!shares.length) label2(24, 145, metric.status === "complete" ? "No language bytes after filters" : "Language percentages unavailable");
   const footer = height - 60;
   nodes.push(`<path d="M24 ${footer - 16}H556" stroke="#${border}"/>`);
-  label(24, footer, metric.provenance ? `Observed ${metric.provenance.observedAt.slice(0, 10)} \xB7 ${metric.provenance.observedAt.slice(11, 16)} UTC` : "No complete data available", 10);
-  label(24, footer + 18, "Bytes describe repositories, not time or personal authorship.", 10);
+  label2(24, footer, metric.provenance ? `Observed ${metric.provenance.observedAt.slice(0, 10)} \xB7 ${metric.provenance.observedAt.slice(11, 16)} UTC` : "No complete data available", 10);
+  label2(24, footer + 18, "Bytes describe repositories, not time or personal authorship.", 10);
   const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
-  label(24, footer + 37, [options.demo ? "Sample data" : "Gitography", privateNote, metric.status !== "complete" ? "Incomplete data" : null].filter(Boolean).join(" \xB7 "), 10, accent, 600);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. Current repository language bytes. Forks excluded. ${privateNote} ${shares.map((item) => `${item.name}: ${item.percentage.toFixed(1)}%`).join(". ")} ${metric.status === "complete" ? "" : "Percentages unavailable because collection is incomplete."}${motion?.description ?? ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+  label2(24, footer + 37, [options.demo ? "Sample data" : "Gitography", privateNote, metric.status !== "complete" ? "Incomplete data" : null].filter(Boolean).join(" \xB7 "), 10, accent, 600);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. Current repository language bytes. Forks excluded. ${privateNote} ${shares.map((item) => `${item.name}: ${item.percentage.toFixed(1)}%`).join(". ")} ${metric.status === "complete" ? "" : "Percentages unavailable because collection is incomplete."}${motion?.description ?? world?.description ?? ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
 // src/core/render-activity-motion.ts
@@ -1696,14 +1781,14 @@ function renderCalendar(config, snapshot, options = {}) {
   const titles = { calendar: "Activity calendar", pulse: "Activity pulse", firefly: "Activity firefly", garden: "Activity garden", city: "Activity city", constellation: "Activity constellation" };
   const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? titles[config.activityStyle] : config.title;
   const nodes = [];
-  const label = (x, y, value, size = 12, color = text, weight = 400) => {
+  const label2 = (x, y, value, size = 12, color = text, weight = 400) => {
     nodes.push(`<text x="${x}" y="${y}" fill="#${color}" font-size="${size}" font-weight="${weight}">${escapeSvg(value)}</text>`);
   };
   nodes.push(`<rect x=".5" y=".5" width="579" height="349" rx="16" fill="#${bg}" stroke="#${border}"/>`);
-  label(24, 37, [...title].length > 26 ? `${[...title].slice(0, 25).join("")}\u2026` : title, 20, text, 600);
-  label(24, 62, `@${config.username}`, 13);
-  label(24, 89, scope, 12, accent, 600);
-  label(24, 110, `${snapshot.period.dates[0]} \u2013 ${snapshot.period.dates.at(-1)} \xB7 UTC`);
+  label2(24, 37, [...title].length > 26 ? `${[...title].slice(0, 25).join("")}\u2026` : title, 20, text, 600);
+  label2(24, 62, `@${config.username}`, 13);
+  label2(24, 89, scope, 12, accent, 600);
+  label2(24, 110, `${snapshot.period.dates[0]} \u2013 ${snapshot.period.dates.at(-1)} \xB7 UTC`);
   if (calendar) {
     const max = Math.max(...calendar.days.map((day) => day.count), 1);
     const offset = (/* @__PURE__ */ new Date(`${calendar.days[0]?.date}T00:00:00Z`)).getUTCDay();
@@ -1714,7 +1799,7 @@ function renderCalendar(config, snapshot, options = {}) {
       const x = 24 + Math.floor(slot / 7) * 10;
       const y = 150 + slot % 7 * 12;
       cells.push({ x, y, count: day.count, date: day.date });
-      if (day.date.slice(8) === "01") label(x, 139, months[Number(day.date.slice(5, 7)) - 1] ?? "", 10);
+      if (day.date.slice(8) === "01") label2(x, 139, months[Number(day.date.slice(5, 7)) - 1] ?? "", 10);
       const opacity = day.count === 0 ? 0.5 : Math.ceil(day.count / max * 4) / 4;
       const today = index === calendar.days.length - 1;
       if (!weekly && !constellation) nodes.push(`<rect data-date="${day.date}" x="${x}" y="${y}" width="8" height="9" rx="2" fill="#${day.count ? accent : border}" fill-opacity="${opacity}"${today ? ` stroke="#${accent}" stroke-width="1"` : ""}><title>${day.date}: ${day.count} ${unit}${today ? " (partial day)" : ""}</title></rect>`);
@@ -1724,23 +1809,23 @@ function renderCalendar(config, snapshot, options = {}) {
     if (garden) nodes.push(renderActivityGarden(config, calendar, unit));
     if (city) nodes.push(renderActivityCity(config, calendar, unit));
     if (constellation) nodes.push(renderActivityConstellation(config, calendar, unit));
-    label(24, 254, `${formatCount(calendar.total)} ${unit} \xB7 365 dates`, 12, text, 600);
-    if (garden) label(390, 254, "One plant per active week", 10);
-    else if (city) label(375, 254, "One building per active week", 10);
-    else if (constellation) label(395, 254, "One star per active day", 10);
+    label2(24, 254, `${formatCount(calendar.total)} ${unit} \xB7 365 dates`, 12, text, 600);
+    if (garden) label2(390, 254, "One plant per active week", 10);
+    else if (city) label2(375, 254, "One building per active week", 10);
+    else if (constellation) label2(395, 254, "One star per active day", 10);
     else {
-      label(360, 254, "Less", 10);
+      label2(360, 254, "Less", 10);
       for (let i = 0; i < 5; i++) nodes.push(`<rect x="${389 + i * 12}" y="245" width="8" height="9" rx="2" fill="#${i ? accent : border}" fill-opacity="${i ? i / 4 : 0.5}"/>`);
-      label(454, 254, "More", 10);
+      label2(454, 254, "More", 10);
     }
-  } else label(24, 187, `${garden ? "Garden" : city ? "City" : constellation ? "Constellation" : "Calendar"} unavailable \xB7 incomplete collection`);
+  } else label2(24, 187, `${garden ? "Garden" : city ? "City" : constellation ? "Constellation" : "Calendar"} unavailable \xB7 incomplete collection`);
   nodes.push(`<path d="M24 270H556" stroke="#${border}"/>`);
-  label(24, 289, weekly ? "Today is partial \xB7 outlined ground marks the last week" : constellation ? "Today is partial \xB7 outlined star when active" : "Today is partial \xB7 outlined cell", 10);
-  label(24, 307, config.scope === "profile" ? snapshot.visibility === "private-authorized" ? "Authorized profile calendar; repository events are not added." : "Includes anonymous counts already shared on the profile." : "Default-branch commits + PRs and issues opened.", 10);
+  label2(24, 289, weekly ? "Today is partial \xB7 outlined ground marks the last week" : constellation ? "Today is partial \xB7 outlined star when active" : "Today is partial \xB7 outlined cell", 10);
+  label2(24, 307, config.scope === "profile" ? snapshot.visibility === "private-authorized" ? "Authorized profile calendar; repository events are not added." : "Includes anonymous counts already shared on the profile." : "Default-branch commits + PRs and issues opened.", 10);
   const observed = metric.provenance?.observedAt;
   const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
   const visualDescription = config.activityStyle === "pulse" ? "One cell per UTC date. Light pulses are decorative; cell intensity represents daily activity. " : config.activityStyle === "firefly" ? "One cell per UTC date. A decorative firefly visits active days by week, alternating down and up. Its route is not a chronological replay; cell intensity represents daily activity. " : garden ? "One plant per active Sunday-start week. Plant height and flowers reflect weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Not a daily heatmap. " : city ? "One building per active Sunday-start week. Height reflects weekly totals relative to the busiest week. Boundary weeks include only dates within the period. Windows, background buildings, moon, and cars are decorative. Not a daily heatmap. " : constellation ? "One star per active UTC date. Size and brightness reflect daily activity relative to the busiest day. Lines link weekly highlights, not repository relationships. Star positions, background dust, and traveling light are decorative. " : "";
-  label(24, 331, `${privateNote || (options.demo ? "Sample data" : "Gitography")}${observed ? ` \xB7 Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : " \xB7 No complete data"}`, 10, accent, 600);
+  label2(24, 331, `${privateNote || (options.demo ? "Sample data" : "Gitography")}${observed ? ` \xB7 Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : " \xB7 No complete data"}`, 10, accent, 600);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="350" viewBox="0 0 580 350" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. 365 UTC dates, today partial. ${privateNote} ${calendar ? `${calendar.total} ${unit}.` : "Incomplete data; no calendar shown."} ${visualDescription}${options.demo ? "Fictional sample data." : ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
@@ -1760,26 +1845,26 @@ function renderStreaks(config, snapshot, options = {}) {
   const title = ["GitHub profile", "Selected repositories"].includes(config.title) ? defaultTitle : config.title;
   const { bg, text, accent, border } = config.colors;
   const nodes = [`<rect x=".5" y=".5" width="579" height="275" rx="16" fill="#${bg}" stroke="#${border}"/>`];
-  const label = (x, y, value, size = 12, color = text, weight = 400) => {
+  const label2 = (x, y, value, size = 12, color = text, weight = 400) => {
     nodes.push(`<text x="${x}" y="${y}" fill="#${color}" font-size="${size}" font-weight="${weight}">${escapeSvg(value)}</text>`);
   };
-  label(24, 37, [...title].length > 32 ? `${[...title].slice(0, 31).join("")}\u2026` : title, 20, text, 600);
-  label(24, 62, `@${config.username}`, 13);
-  label(24, 89, `${scope} \xB7 ${periodLabel}`, 12, accent, 600);
-  label(24, 110, from && to ? `${from} \u2013 ${to} \xB7 UTC` : "History unavailable \xB7 no annual fallback");
+  label2(24, 37, [...title].length > 32 ? `${[...title].slice(0, 31).join("")}\u2026` : title, 20, text, 600);
+  label2(24, 62, `@${config.username}`, 13);
+  label2(24, 89, `${scope} \xB7 ${periodLabel}`, 12, accent, 600);
+  label2(24, 110, from && to ? `${from} \u2013 ${to} \xB7 UTC` : "History unavailable \xB7 no annual fallback");
   const values = [stats?.activeDays, stats?.currentStreak, stats?.longestStreak];
   ["Active days", "Current streak", "Longest streak"].forEach((name, index) => {
     const value = values[index];
-    label(24 + index * 178, 153, value === void 0 ? "\u2014" : formatCount(value), 29, text, 600);
-    label(24 + index * 178, 175, name, 12);
+    label2(24 + index * 178, 153, value === void 0 ? "\u2014" : formatCount(value), 29, text, 600);
+    label2(24 + index * 178, 175, name, 12);
   });
   nodes.push(`<path d="M24 190H556" stroke="#${border}"/>`);
-  label(24, 210, "Streaks measured in days \xB7 Today is partial", 10);
-  label(24, 227, stats ? historical ? "Accessible profile history \xB7 Current streak may end yesterday" : "Within 365 dates \xB7 Not lifetime records \xB7 May end yesterday" : "Streak statistics unavailable \xB7 incomplete collection", 10);
+  label2(24, 210, "Streaks measured in days \xB7 Today is partial", 10);
+  label2(24, 227, stats ? historical ? "Accessible profile history \xB7 Current streak may end yesterday" : "Within 365 dates \xB7 Not lifetime records \xB7 May end yesterday" : "Streak statistics unavailable \xB7 incomplete collection", 10);
   const observed = historical ? snapshot.metrics.activityHistory?.provenance?.observedAt : calendar.provenance?.observedAt;
-  label(24, 244, observed ? `Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : "No complete data", 10);
+  label2(24, 244, observed ? `Observed ${observed.slice(0, 10)} ${observed.slice(11, 16)} UTC` : "No complete data", 10);
   const notes = [options.demo ? "Sample data" : "", snapshot.visibility === "private-authorized" ? "Private data enabled" : ""].filter(Boolean).join(" \xB7 ");
-  label(24, 262, notes || "Gitography", 10, accent, 600);
+  label2(24, 262, notes || "Gitography", 10, accent, 600);
   const description = `${scope}. ${periodLabel}${from && to ? ` from ${from} to ${to}` : " unavailable"}. UTC, today partial. ${stats ? `Active days: ${stats.activeDays}. Current streak: ${stats.currentStreak} days${stats.currentThrough ? ` through ${stats.currentThrough}` : ""}. Longest streak: ${stats.longestStreak} days. ${historical ? "Accessible GitHub profile contribution history." : "Bounded to the 365-date period, not lifetime records."}` : "Streak statistics unavailable."} ${notes}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="276" viewBox="0 0 580 276" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(description)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
