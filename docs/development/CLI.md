@@ -12,6 +12,29 @@ node src/node/cli.ts --demo --username=example --show=stars,commits,prs,issues,l
 
 Demo cards use fictional values and visibly display Sample data. Statistics, languages, and calendars support standalone or composed output, light/dark palettes, color overrides, plain-text titles, and ordered sections. See [composition](RENDERING.md), [languages](RENDERING.md), and [calendar](RENDERING.md).
 
+## Language layouts
+
+Use `--show=languages --language_layout=compact` for a segmented bar and two-column legend, `--language_layout=donut` for an annular chart with a side legend, or `--language_layout=pie` for a pie chart with a side legend. Omit `--language_layout` to retain the default `bars`. This option also works with live collection and composed cards, without changing filters or API requests.
+
+```sh
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=compact --output=.cache/languages-compact.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=donut --output=.cache/languages-donut.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=pie --output=.cache/languages-pie.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=donut --language_motion=orbit --output=.cache/languages-orbit.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=donut --language_motion=fill --output=.cache/languages-fill.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=bars --language_motion=fill --output=.cache/languages-bars-fill.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=compact --language_motion=fill --output=.cache/languages-compact-fill.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=pie --language_motion=fill --output=.cache/languages-pie-fill.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=bars --language_motion=flow --output=.cache/languages-bars-flow.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=compact --language_motion=flow --output=.cache/languages-compact-flow.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=planetary --language_motion=animated --output=.cache/languages-planetary.svg
+node src/node/cli.ts --demo --username=example --show=languages --language_layout=ribbons --language_motion=animated --output=.cache/languages-ribbons.svg
+```
+
+`language_motion` defaults to `static`; `fill` supports Bars, Compact, Donut and Pie, while `orbit` requires Donut. Planetary and Ribbons support `static` or `animated`; unsupported layout/motion pairs are rejected. Motion does not add Languages to `show` or affect Activity motion. Only Donut Fill has a center counter for animation progress; percentage labels retain actual byte shares. All animations have a reduced-motion static fallback. See [rendering](RENDERING.md#languages-and-calendar).
+
+Use `language_motion=flow` for an 8-second reflection across Bars or Compact. The complete base geometry remains visible, and the light does not encode metric changes. Other layouts reject Flow. It supports the same static/reduced-motion fallback and does not request additional data.
+
 ## Activity styles
 
 Generate a pulse card without live credentials:

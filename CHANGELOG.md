@@ -6,6 +6,20 @@ Notable changes to Gitography are documented here. Entries focus on user-facing 
 
 ### Added
 
+- `planetary` and `ribbons` language layouts, with static scenes or optional `language_motion: animated`, proportional planet areas/ribbon thicknesses, and reduced-motion fallbacks.
+
+- Optional `language_motion: flow` for a decorative reflection across Bars and Compact, preserving the complete chart and supporting reduced-motion/static fallbacks.
+
+- `language_motion: fill` for Bars, Compact and Pie, retaining fixed percentage labels and complete static/reduced-motion fallbacks.
+
+- Optional Donut animations through `language_motion: orbit` or `fill`, with a synchronized 0–100% Fill counter, static defaults, and reduced-motion fallbacks.
+
+- Optional `language_layout: pie` for a language pie chart and side legend, using the same byte shares and filters as the other layouts.
+
+- Optional `language_layout: donut` for an annular language chart and side legend, with the same byte shares and filters as the other layouts.
+
+- Optional `language_layout: compact` for a segmented language bar with a two-column legend, using the same byte shares as the default bars.
+
 - Independent `show: streaks` cards for active days and current/longest streaks, with an explicit date range, available alone or composed with the annual Activity panel.
 - Optional `streak_period: all-time` for profile summaries across accessible contribution history, with validated yearly collection and an unchanged annual visualization.
 

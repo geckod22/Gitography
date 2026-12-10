@@ -11,6 +11,8 @@ Direct development dependencies are pinned. Keep `package-lock.json`; there are 
 
 ## Commands
 
+Language cards support `bars` (default), `compact`, `donut`, `pie`, `planetary`, and `ribbons`. Motion defaults to `static`. Fill supports Bars/Compact/Donut/Pie; Orbit supports Donut; Flow supports Bars/Compact; `animated` supports Planetary/Ribbons. Only Donut Fill has a progress counter. Planet areas and ribbon thicknesses represent byte shares; orbit geometry, traveling waves and moving reflections are decorative. All layouts reuse the same collection, filters, visibility notices and composition, with complete static/reduced-motion fallbacks. See [rendering](RENDERING.md#languages-and-calendar) and [local generation](CLI.md#language-layouts).
+
 | Command | Purpose |
 |---|---|
 | `npm run lint` | ESLint for source, scripts, and tests |

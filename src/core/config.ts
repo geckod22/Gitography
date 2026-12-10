@@ -11,6 +11,8 @@ export const CONFIG_SCHEMA = {
   exclude_languages: { description: 'Languages excluded from byte totals', default: '', limit: 20 },
   period: { description: '365 UTC dates including partial today', default: 'last-year', values: ['last-year'] },
   theme: { description: 'Base color palette', default: 'github-dark', values: ['github-dark', 'github-light'] },
+  language_layout: { description: 'Language panel layout', default: 'bars', values: ['bars', 'compact', 'donut', 'pie', 'planetary', 'ribbons'] },
+  language_motion: { description: 'Language panel animation', default: 'static', values: ['static', 'orbit', 'fill', 'flow', 'animated'] },
   activity_style: { description: 'Activity panel appearance', default: 'calendar', values: ['calendar', 'pulse', 'firefly', 'garden', 'city', 'constellation'] },
   activity_motion: { description: 'Activity animation mode', default: 'animated', values: ['animated', 'static'] },
   streak_period: { description: 'Streaks panel period', default: 'last-year', values: ['last-year', 'all-time'] },
@@ -31,6 +33,8 @@ interface SharedConfig {
   period: 'last-year';
   timezone: 'UTC';
   theme: Theme;
+  languageLayout: typeof CONFIG_SCHEMA.language_layout.values[number];
+  languageMotion: typeof CONFIG_SCHEMA.language_motion.values[number];
   activityStyle: typeof CONFIG_SCHEMA.activity_style.values[number];
   activityMotion: typeof CONFIG_SCHEMA.activity_motion.values[number];
   streakPeriod: typeof CONFIG_SCHEMA.streak_period.values[number];
@@ -90,6 +94,13 @@ export function normalizeConfiguration(input: Readonly<Record<string, unknown>>)
   const scope = choice('scope', values.scope ?? CONFIG_SCHEMA.scope.default, CONFIG_SCHEMA.scope.values);
   const period = choice('period', values.period ?? CONFIG_SCHEMA.period.default, CONFIG_SCHEMA.period.values);
   const theme = choice('theme', values.theme ?? CONFIG_SCHEMA.theme.default, CONFIG_SCHEMA.theme.values);
+  const languageLayout = choice('language_layout', values.language_layout ?? CONFIG_SCHEMA.language_layout.default, CONFIG_SCHEMA.language_layout.values);
+  const languageMotion = choice('language_motion', values.language_motion ?? CONFIG_SCHEMA.language_motion.default, CONFIG_SCHEMA.language_motion.values);
+  if (languageMotion === 'orbit' && languageLayout !== 'donut') fail('language_motion', 'Orbit requires language_layout=donut.');
+  if (languageMotion === 'flow' && languageLayout !== 'bars' && languageLayout !== 'compact') fail('language_motion', 'Flow requires language_layout=bars or compact.');
+  const worldLayout = languageLayout === 'planetary' || languageLayout === 'ribbons';
+  if (languageMotion === 'animated' && !worldLayout) fail('language_motion', 'Animated language motion requires language_layout=planetary or ribbons.');
+  if (languageMotion === 'fill' && worldLayout) fail('language_motion', 'Fill supports language_layout=bars, compact, donut or pie.');
   const activityStyle = choice('activity_style', values.activity_style ?? CONFIG_SCHEMA.activity_style.default, CONFIG_SCHEMA.activity_style.values);
   const activityMotion = choice('activity_motion', values.activity_motion ?? CONFIG_SCHEMA.activity_motion.default, CONFIG_SCHEMA.activity_motion.values);
   const streakPeriod = choice('streak_period', values.streak_period ?? CONFIG_SCHEMA.streak_period.default, CONFIG_SCHEMA.streak_period.values);
@@ -109,7 +120,7 @@ export function normalizeConfiguration(input: Readonly<Record<string, unknown>>)
   if (!title || [...title].length > CONFIG_SCHEMA.title.limit || [...title].some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) fail('title', 'Use a plain-text title of 1–80 characters without control characters.');
   const excludeLanguages = list('exclude_languages', values.exclude_languages ?? '', 20, item =>
     SUPPORTED_LANGUAGES.find(name => name.toLowerCase() === item.toLowerCase()) ?? fail('exclude_languages', 'Unsupported language exclusion name.'));
-  const shared = { username, period, timezone: 'UTC', theme, activityStyle, activityMotion, streakPeriod, colors, show, title, excludeLanguages } satisfies SharedConfig;
+  const shared = { username, period, timezone: 'UTC', theme, languageLayout, languageMotion, activityStyle, activityMotion, streakPeriod, colors, show, title, excludeLanguages } satisfies SharedConfig;
   if (scope === 'profile') {
     if (Object.hasOwn(values, 'repositories') || Object.hasOwn(values, 'exclude_repos')) fail('scope', 'Repository selection and exclusions require scope=repositories.');
     return { ...shared, scope, repositories: [], excludeRepos: [], effectiveRepositories: [] };

@@ -26,6 +26,120 @@ These cards show fictional repository byte distributions, not personal authorshi
 
 ![Sample languages card in the light theme](languages-light.svg)
 
+## Compact languages
+
+Use `show: languages` with `language_layout: compact` for a segmented bar and a two-column legend. The byte shares have the same meaning as the default bars; these examples use fictional data.
+
+![Sample compact languages in the dark theme](languages-compact-dark.svg)
+
+![Sample compact languages in the light theme](languages-compact-light.svg)
+
+See [language layouts](../docs/usage/CARDS.md#language-layouts).
+
+## Donut languages
+
+Use `show: languages` with `language_layout: donut` for an annular chart and side legend. Each segment uses the same repository byte shares as the other layouts. The center's 100% represents the distribution after filters. These examples use fictional data.
+
+![Sample donut languages in the dark theme](languages-donut-dark.svg)
+
+![Sample donut languages in the light theme](languages-donut-light.svg)
+
+See [language layouts](../docs/usage/CARDS.md#language-layouts).
+
+## Animated Donut
+
+Use `language_layout: donut` with `language_motion: orbit` or `language_motion: fill`. Static remains the default. These examples use fictional data; motion does not represent language history. Reduced-motion viewers receive the complete static chart.
+
+### Orbit
+
+A decorative light circles the complete ring every 14 seconds. Colors and percentages remain visible.
+
+![Sample Donut Orbit in the dark theme](languages-orbit-dark.svg)
+
+![Sample Donut Orbit in the light theme](languages-orbit-light.svg)
+
+### Fill
+
+The ring reveals clockwise while the center counts from 0% to 100%, holds the complete chart, then fades and restarts. The center represents animation progress; legend percentages always represent actual repository byte shares.
+
+![Sample Donut Fill in the dark theme](languages-fill-dark.svg)
+
+![Sample Donut Fill in the light theme](languages-fill-light.svg)
+
+See [animated Donut setup](../docs/usage/CARDS.md#animated-donut).
+
+## Pie languages
+
+Use `show: languages` with `language_layout: pie` for a pie chart and side legend. Slices use the same repository byte shares and filters as the other layouts. These examples use fictional data.
+
+![Sample pie languages in the dark theme](languages-pie-dark.svg)
+
+![Sample pie languages in the light theme](languages-pie-light.svg)
+
+See [language layouts](../docs/usage/CARDS.md#language-layouts).
+
+## Fill for Bars, Compact and Pie
+
+Use `language_motion: fill` with `language_layout: bars`, `compact`, or `pie`. Bars grow from the left to their final widths, Compact reveals its segmented bar from left to right, and Pie reveals clockwise. Names and percentages always show the final byte distribution. These fictional examples use a 12-second reveal/hold/fade cycle and become complete static charts for reduced-motion viewers. Only Donut has a central progress counter.
+
+### Bars Fill
+
+![Sample Bars Fill in the dark theme](languages-bars-fill-dark.svg)
+
+![Sample Bars Fill in the light theme](languages-bars-fill-light.svg)
+
+### Compact Fill
+
+![Sample Compact Fill in the dark theme](languages-compact-fill-dark.svg)
+
+![Sample Compact Fill in the light theme](languages-compact-fill-light.svg)
+
+### Pie Fill
+
+![Sample Pie Fill in the dark theme](languages-pie-fill-dark.svg)
+
+![Sample Pie Fill in the light theme](languages-pie-fill-light.svg)
+
+See [Fill setup](../docs/usage/CARDS.md#fill-for-bars-compact-and-pie).
+
+## Light flow
+
+Use `language_motion: flow` with `language_layout: bars` or `compact`. A reflection crosses the complete colored bars in an 8-second loop with a quiet pause. Widths and percentages remain fixed; the light does not encode changes in usage over time. These examples use fictional data. Reduced-motion viewers receive the static chart.
+
+### Bars Flow
+
+![Sample Bars Flow in the dark theme](languages-bars-flow-dark.svg)
+
+![Sample Bars Flow in the light theme](languages-bars-flow-light.svg)
+
+### Compact Flow
+
+![Sample Compact Flow in the dark theme](languages-compact-flow-dark.svg)
+
+![Sample Compact Flow in the light theme](languages-compact-flow-light.svg)
+
+See [Flow setup](../docs/usage/CARDS.md#light-flow-on-bars-and-compact).
+
+## Planetary system
+
+Use `language_layout: planetary` with `language_motion: animated`. Planet **area** represents the repository byte share; orbit radius, speed, direction, the central star and background stars are decorative. The same filters, grouping and percentage legend apply. These are fictional examples.
+
+![Sample Planetary languages in the dark theme](languages-planetary-dark.svg)
+
+![Sample Planetary languages in the light theme](languages-planetary-light.svg)
+
+Omit motion or use `language_motion: static` for a still scene: [dark](languages-planetary-static-dark.svg), [light](languages-planetary-static-light.svg). Reduced-motion viewers receive the static scene automatically. See [setup](../docs/usage/CARDS.md#planetary-system-and-ribbons).
+
+## Flowing ribbons
+
+Use `language_layout: ribbons` with `language_motion: animated`. Band **thickness** represents the byte share. A shared traveling wave preserves proportions; it does not represent language history. Names and percentage labels stay fixed. These are fictional examples.
+
+![Sample Ribbons languages in the dark theme](languages-ribbons-dark.svg)
+
+![Sample Ribbons languages in the light theme](languages-ribbons-light.svg)
+
+Omit motion or use `language_motion: static` for still bands: [dark](languages-ribbons-static-dark.svg), [light](languages-ribbons-static-light.svg). Reduced-motion viewers receive the static scene automatically. See [setup](../docs/usage/CARDS.md#planetary-system-and-ribbons).
+
 ## Activity calendar
 
 These fictional calendars use exactly 365 UTC dates and mark today as partial. Real profile contribution calendars and selected-repository activity have different definitions.
