@@ -14,6 +14,8 @@ Add the Action to a workflow using the [complete setup example](../../README.md#
 | period | last-year | Activity covers 365 UTC dates including partial today; no other period is supported |
 | show | stars,commits,prs,issues | Choose and order stars, commits, prs, issues, languages, activity, streaks |
 | theme | github-dark | github-dark or github-light |
+| language_layout | bars | Languages appearance: bars, compact, donut, or pie; include languages in show |
+| language_motion | static | static/fill for any layout; orbit for donut; flow for bars or compact |
 | activity_style | calendar | Activity appearance: calendar, pulse, firefly, garden, city, or constellation; include activity in show |
 | activity_motion | animated | animated or static; the default calendar always stays static |
 | streak_period | last-year | last-year or all-time for the separate Streaks panel; all-time requires profile scope and streaks in show |

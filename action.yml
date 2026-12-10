@@ -30,6 +30,14 @@ inputs:
   bg:
     description: Background override as six hexadecimal digits without a hash prefix. Blank uses the theme.
     required: false
+  language_layout:
+    description: Language panel layout, bars, compact, donut, or pie. Only affects languages in show.
+    required: false
+    default: bars
+  language_motion:
+    description: Language animation, static or fill for any layout, orbit for donut, or flow for bars and compact.
+    required: false
+    default: static
   activity_style:
     description: Activity panel appearance, chosen from calendar, pulse, firefly, garden, city, or constellation. Requires activity in show.
     required: false

@@ -9,6 +9,8 @@ test('profile defaults are explicit, independent, and contain no credentials', (
   assert.equal(first.period, 'last-year');
   assert.equal(first.timezone, 'UTC');
   assert.equal(first.activityStyle, 'calendar');
+  assert.equal(first.languageLayout, 'bars');
+  assert.equal(first.languageMotion, 'static');
   assert.equal(first.activityMotion, 'animated');
   assert.equal(first.streakPeriod, 'last-year');
   assert.deepEqual(first.show, ['stars', 'commits', 'prs', 'issues']);
@@ -32,6 +34,10 @@ test('Action common inputs normalize to the shared configuration contract', () =
 });
 
 const invalid = [
+  { language_motion: '' }, { language_motion: 'shimmer' },
+  { language_motion: 'orbit' }, { language_layout: 'pie', language_motion: 'orbit' },
+  { language_layout: 'donut', language_motion: 'flow' }, { language_layout: 'pie', language_motion: 'flow' },
+  { language_layout: '' }, { language_layout: 'unknown' },
   { username: '' }, { username: '@example' }, { username: 'a--b' },
   { scope: 'automatic' }, { repositories: '' }, { exclude_repos: '' },
   { include_private: 'false' }, { token: 'DO-NOT-LEAK' }, { output: 'file.svg' }, { refresh: '1' },

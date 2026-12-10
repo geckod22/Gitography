@@ -126,6 +126,8 @@ For a GitHub profile README, place the workflow and image in your `YOUR_USERNAME
 | `title` | `My GitHub activity` | Set a plain-text heading |
 | `accent` | `58a6ff` | Override a color with six hexadecimal digits, without `#` |
 | `exclude_languages` | `HTML,CSS` | Remove languages before calculating percentages |
+| `language_layout` | `donut` | Choose `bars` (default), `compact` with a segmented bar, or `donut`/`pie` with a side legend |
+| `language_motion` | `flow` | `static` (default)/`fill` for any layout, `orbit` for Donut, or `flow` for Bars/Compact; see [language animations](docs/usage/CARDS.md#light-flow-on-bars-and-compact) |
 | `output` | `assets/gitography.svg` | Choose a path inside the checked-out repository |
 
 See the [Action input reference](docs/usage/ACTION.md), [shared configuration](docs/usage/ACTION.md), and [composition guide](docs/usage/CARDS.md) for defaults, limits, and other color options. Generate two files with different themes to use the theme-aware embedding shown in the [gallery](examples/README.md).

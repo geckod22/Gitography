@@ -56,6 +56,47 @@ test('the bundled CLI accepts animated styles and exports animated and static ac
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
+test('the bundled CLI generates static, orbit and fill Donuts', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-language-motion-'));
+  try {
+    for (const motion of ['static', 'orbit', 'fill']) {
+      const output = join(directory, `${motion}.svg`);
+      execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=languages', '--language_layout=donut', `--language_motion=${motion}`, `--output=${output}`]);
+      const svg = readFileSync(output, 'utf8');
+      assert.match(svg, /width="580" height="402"/);
+      assert.equal(svg.includes('<style>'), motion !== 'static');
+      assert.match(svg, /TypeScript: 56.0%/);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the bundled CLI accepts Fill for bars, compact and pie', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-fill-layouts-'));
+  try {
+    for (const layout of ['bars', 'compact', 'pie']) {
+      const output = join(directory, `${layout}.svg`);
+      execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=languages', `--language_layout=${layout}`, '--language_motion=fill', `--output=${output}`]);
+      const svg = readFileSync(output, 'utf8');
+      assert.match(svg, /language-fill-/);
+      assert.match(svg, /TypeScript: 56.0%/);
+      assert.doesNotMatch(svg, /language-fill-number-/);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('the bundled CLI generates Flow for bars and compact', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-language-flow-'));
+  try {
+    for (const layout of ['bars', 'compact']) {
+      const output = join(directory, `${layout}.svg`);
+      execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=languages', `--language_layout=${layout}`, '--language_motion=flow', `--output=${output}`]);
+      const svg = readFileSync(output, 'utf8');
+      assert.match(svg, /language-flow-gradient/);
+      assert.match(svg, /TypeScript: 56.0%/);
+    }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test('the Action bundle rejects execution without runner context', () => {
   const result = spawnSync(process.execPath, [action], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'false' } });
   assert.equal(result.status, 1);

@@ -41,6 +41,8 @@ var CONFIG_SCHEMA = {
   exclude_languages: { description: "Languages excluded from byte totals", default: "", limit: 20 },
   period: { description: "365 UTC dates including partial today", default: "last-year", values: ["last-year"] },
   theme: { description: "Base color palette", default: "github-dark", values: ["github-dark", "github-light"] },
+  language_layout: { description: "Language panel layout", default: "bars", values: ["bars", "compact", "donut", "pie"] },
+  language_motion: { description: "Language panel animation", default: "static", values: ["static", "orbit", "fill", "flow"] },
   activity_style: { description: "Activity panel appearance", default: "calendar", values: ["calendar", "pulse", "firefly", "garden", "city", "constellation"] },
   activity_motion: { description: "Activity animation mode", default: "animated", values: ["animated", "static"] },
   streak_period: { description: "Streaks panel period", default: "last-year", values: ["last-year", "all-time"] },
@@ -99,6 +101,10 @@ function normalizeConfiguration(input) {
   const scope = choice("scope", values.scope ?? CONFIG_SCHEMA.scope.default, CONFIG_SCHEMA.scope.values);
   const period = choice("period", values.period ?? CONFIG_SCHEMA.period.default, CONFIG_SCHEMA.period.values);
   const theme = choice("theme", values.theme ?? CONFIG_SCHEMA.theme.default, CONFIG_SCHEMA.theme.values);
+  const languageLayout = choice("language_layout", values.language_layout ?? CONFIG_SCHEMA.language_layout.default, CONFIG_SCHEMA.language_layout.values);
+  const languageMotion2 = choice("language_motion", values.language_motion ?? CONFIG_SCHEMA.language_motion.default, CONFIG_SCHEMA.language_motion.values);
+  if (languageMotion2 === "orbit" && languageLayout !== "donut") fail("language_motion", "Orbit requires language_layout=donut.");
+  if (languageMotion2 === "flow" && languageLayout !== "bars" && languageLayout !== "compact") fail("language_motion", "Flow requires language_layout=bars or compact.");
   const activityStyle = choice("activity_style", values.activity_style ?? CONFIG_SCHEMA.activity_style.default, CONFIG_SCHEMA.activity_style.values);
   const activityMotion = choice("activity_motion", values.activity_motion ?? CONFIG_SCHEMA.activity_motion.default, CONFIG_SCHEMA.activity_motion.values);
   const streakPeriod = choice("streak_period", values.streak_period ?? CONFIG_SCHEMA.streak_period.default, CONFIG_SCHEMA.streak_period.values);
@@ -116,7 +122,7 @@ function normalizeConfiguration(input) {
   const title = values.title ?? (scope === "profile" ? "GitHub profile" : "Selected repositories");
   if (!title || [...title].length > CONFIG_SCHEMA.title.limit || [...title].some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) fail("title", "Use a plain-text title of 1\u201380 characters without control characters.");
   const excludeLanguages = list("exclude_languages", values.exclude_languages ?? "", 20, (item) => SUPPORTED_LANGUAGES.find((name) => name.toLowerCase() === item.toLowerCase()) ?? fail("exclude_languages", "Unsupported language exclusion name."));
-  const shared = { username, period, timezone: "UTC", theme, activityStyle, activityMotion, streakPeriod, colors: colors2, show, title, excludeLanguages };
+  const shared = { username, period, timezone: "UTC", theme, languageLayout, languageMotion: languageMotion2, activityStyle, activityMotion, streakPeriod, colors: colors2, show, title, excludeLanguages };
   if (scope === "profile") {
     if (Object.hasOwn(values, "repositories") || Object.hasOwn(values, "exclude_repos")) fail("scope", "Repository selection and exclusions require scope=repositories.");
     return { ...shared, scope, repositories: [], excludeRepos: [], effectiveRepositories: [] };
@@ -1312,13 +1318,86 @@ function renderOverview(config, snapshot, options = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(config.title)}</title><desc id="description">${escapeSvg(description)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
+// src/core/render-language-motion.ts
+function languageMotion(config) {
+  const text = config.colors.text;
+  const heading = `<text x="142" y="223" fill="#${text}" font-size="13" text-anchor="middle">Languages</text>`;
+  const number = `<text x="142" y="246" fill="#${text}" font-size="22" font-weight="600" text-anchor="middle">100%</text>`;
+  const donut = config.languageLayout === "donut";
+  const result = { wrapSector: (svg) => svg, wrapBar: (svg) => svg, center: donut ? heading + number : "", extra: "", description: "" };
+  if (config.languageMotion === "static") return result;
+  if (config.languageMotion === "flow") {
+    const gradientId = "language-flow-gradient";
+    const start = config.languageLayout === "compact" ? 0 : 24;
+    const stops = config.theme === "github-light" ? '<stop offset="0" stop-color="#172554" stop-opacity="0"/><stop offset=".28" stop-color="#172554" stop-opacity=".32"/><stop offset=".48" stop-color="#ffffff" stop-opacity=".95"/><stop offset=".58" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".8" stop-color="#172554" stop-opacity=".32"/><stop offset="1" stop-color="#172554" stop-opacity="0"/>' : '<stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".35" stop-color="#ffffff" stop-opacity=".12"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".85"/><stop offset=".65" stop-color="#ffffff" stop-opacity=".12"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>';
+    const wrap = (svg) => {
+      const reflection = svg.replace(/fill="#[\da-f]+"/, `fill="url(#${gradientId})"`).replace(/<title>[\s\S]*?<\/title>/, "");
+      return svg + `<g class="language-flow-light" opacity="0" aria-hidden="true" pointer-events="none">${reflection}</g>`;
+    };
+    result.wrapBar = wrap;
+    result.wrapSector = wrap;
+    result.extra = `<defs><linearGradient id="${gradientId}" gradientUnits="userSpaceOnUse" x1="${start - 110}" y1="0" x2="${start - 10}" y2="0">${stops}<animateTransform attributeName="gradientTransform" type="translate" values="0 0;0 0;680 0;680 0" keyTimes="0;.08;.7;1" dur="8s" repeatCount="indefinite"/></linearGradient></defs><style>@keyframes language-flow-visible{from,to{opacity:1}}.language-flow-light{animation:language-flow-visible 8s linear infinite}@media(prefers-reduced-motion:reduce){.language-flow-light{display:none;animation:none}}</style>`;
+    result.description = " A decorative reflection sweeps from left to right across the complete colored bars in an 8-second loop with a quiet pause. Widths and percentage labels stay fixed at actual byte shares. The light does not encode changes in usage over time. Reduced motion shows the complete static chart.";
+    return result;
+  }
+  if (config.languageMotion === "orbit") {
+    const lightTheme = config.theme === "github-light";
+    const halo = lightTheme ? "#d97706" : "#b9e2ff";
+    const outline = lightTheme ? ' stroke="#593b15" stroke-width="1.3"' : "";
+    result.extra = `<style>@keyframes language-orbit-turn{from{opacity:1;transform:rotate(0deg)}to{opacity:1;transform:rotate(360deg)}}.language-orbit-runner{opacity:0;transform-origin:142px 226px;animation:language-orbit-turn 14s linear infinite}@media(prefers-reduced-motion:reduce){.language-orbit-runner{display:none;animation:none}}</style><g class="language-orbit-runner" opacity="0" aria-hidden="true" pointer-events="none"><path d="M94.392 158.011A83 83 0 0 1 142 143" fill="none" stroke="${halo}" stroke-width="5" stroke-linecap="round" opacity=".18"/><path d="M120.518 145.829A83 83 0 0 1 142 143" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" opacity=".8"/><circle cx="142" cy="143" r="9" fill="${halo}" opacity=".11"/><circle cx="142" cy="143" r="5.8" fill="${halo}" opacity=".26"/><circle cx="142" cy="143" r="${lightTheme ? 3.5 : 3}" fill="#ffffff"${outline}/><circle cx="142" cy="142.3" r="1.2" fill="#ffffff"/></g>`;
+    result.description = " A decorative light circles the donut every 14 seconds; position and speed do not encode additional data. Reduced motion shows the complete static chart.";
+    return result;
+  }
+  const maskId = "language-fill-mask";
+  if (config.languageLayout === "bars" || config.languageLayout === "compact") {
+    const rules2 = "@keyframes language-fill-grow{0%,5%{transform:scaleX(0);opacity:1}45%,87%{transform:scaleX(1);opacity:1}98%{transform:scaleX(1);opacity:0}100%{transform:scaleX(0);opacity:0}}";
+    if (config.languageLayout === "bars") {
+      result.wrapBar = (svg) => svg.replace("<rect ", '<rect class="language-fill-bar" ');
+      result.extra = `<style>${rules2}.language-fill-bar{transform-box:fill-box;transform-origin:left center;animation:language-fill-grow 12s linear infinite}@media(prefers-reduced-motion:reduce){.language-fill-bar{animation:none;transform:none;opacity:1}}</style>`;
+      result.description = " Bars grow from zero to their final widths over 4.8 seconds, then hold, fade and restart in a 12-second loop. Labels always show final byte shares, not animation progress. Reduced motion shows the complete static chart.";
+    } else {
+      result.wrapSector = (svg) => `<g class="language-fill-chart" mask="url(#${maskId})">${svg}</g>`;
+      result.extra = `<defs><mask id="${maskId}" maskUnits="userSpaceOnUse" x="24" y="137" width="532" height="18"><rect class="language-fill-sweep" x="24" y="137" width="532" height="18" fill="#ffffff"/></mask></defs><style>${rules2}.language-fill-sweep{transform-origin:24px 137px;animation:language-fill-grow 12s linear infinite}@media(prefers-reduced-motion:reduce){.language-fill-sweep{animation:none;transform:none;opacity:1}.language-fill-chart{mask:none}}</style>`;
+      result.description = " The segmented bar reveals from left to right over 4.8 seconds, then holds, fades and restarts in a 12-second loop. Legend percentages always show final byte shares. Reduced motion shows the complete static chart.";
+    }
+    return result;
+  }
+  const radius = donut ? 69 : 42;
+  const circumference = 2 * Math.PI * radius;
+  result.wrapSector = (svg) => `<g class="language-fill-chart" mask="url(#${maskId})">${svg}</g>`;
+  const mask = `<defs><mask id="${maskId}" maskUnits="userSpaceOnUse" x="24" y="128" width="230" height="194"><circle class="language-fill-reveal" cx="142" cy="226" r="${radius}" fill="none" stroke="#ffffff" stroke-width="${donut ? 30 : 84}" stroke-dasharray="${circumference} ${circumference}" transform="rotate(-90 142 226)"/></mask></defs>`;
+  const rules = [`@keyframes language-fill-reveal{0%,5%{stroke-dashoffset:${circumference};opacity:1}45%,87%{stroke-dashoffset:0;opacity:1}98%{stroke-dashoffset:0;opacity:0}100%{stroke-dashoffset:${circumference};opacity:0}}.language-fill-reveal{animation:language-fill-reveal 12s linear infinite}@keyframes language-fill-hide-static{from,to{opacity:0}}.language-fill-static-number{animation:language-fill-hide-static 12s linear infinite}`];
+  if (!donut) {
+    rules.push("@media(prefers-reduced-motion:reduce){.language-fill-reveal{animation:none;stroke-dashoffset:0;opacity:1}.language-fill-chart{mask:none}}");
+    result.extra = mask + `<style>${rules.join("")}</style>`;
+    result.description = " The pie reveals clockwise over 4.8 seconds, then holds, fades and restarts in a 12-second loop. Legend percentages always show final byte shares, not animation progress. Reduced motion shows the complete static chart.";
+    return result;
+  }
+  const numbers = Array.from({ length: 101 }, (_, value) => {
+    const start = value === 0 ? 0 : 5 + value * 0.4;
+    const end = value === 100 ? 100 : 5 + (value + 1) * 0.4;
+    const name = `language-fill-number-${value}`;
+    rules.push(`@keyframes ${name}{0%{opacity:${value === 0 ? 1 : 0}}${start ? `${start.toFixed(5)}%{opacity:1}` : ""}${end.toFixed(5)}%{opacity:0}${end < 100 ? "100%{opacity:0}" : ""}}.${name}{animation:${name} 12s step-end infinite}`);
+    return `<text class="language-fill-number ${name}" x="142" y="246" fill="#${text}" font-size="22" font-weight="600" text-anchor="middle" opacity="0">${value}%</text>`;
+  }).join("");
+  rules.push("@media(prefers-reduced-motion:reduce){.language-fill-reveal{animation:none;stroke-dashoffset:0;opacity:1}.language-fill-chart{mask:none}.language-fill-number{display:none;animation:none}.language-fill-static-number{animation:none;opacity:1}}");
+  result.center = heading + number.replace("<text ", '<text class="language-fill-static-number" ') + `<g aria-hidden="true">${numbers}</g>`;
+  result.extra = mask + `<style>${rules.join("")}</style>`;
+  result.description = " The ring reveals clockwise over 4.8 seconds while the center counts from 0% to 100%, then holds the complete chart before restarting in a 12-second loop. The center shows animation progress; the legend always shows actual byte shares. Reduced motion shows the complete static chart.";
+  return result;
+}
+
 // src/core/render-languages.ts
 var colors = { TypeScript: "3178c6", JavaScript: "f1e05a", Python: "3572a5", Lua: "7070ee", HTML: "e34c26", CSS: "886bd4", Rust: "dea584", Go: "00add8", Other: "8b949e" };
 function renderLanguages(config, snapshot, options = {}) {
   if (config.scope !== snapshot.scope || config.username !== snapshot.username || config.show.length !== 1 || config.show[0] !== "languages") throw new Error("Language renderer configuration mismatch.");
   const metric = snapshot.metrics.languages;
   const shares = metric.status === "complete" ? languageShares(metric.value) : [];
-  const height = shares.length ? 218 + shares.length * 39 : 260;
+  const compact = config.languageLayout === "compact";
+  const donut = config.languageLayout === "donut";
+  const motion = shares.length ? languageMotion(config) : null;
+  const radial = donut || config.languageLayout === "pie";
+  const height = shares.length ? radial ? 402 : compact ? 246 + Math.ceil(shares.length / 2) * 28 : 218 + shares.length * 39 : 260;
   const { bg, text, accent, border } = config.colors;
   const nodes = [];
   const label = (x, y, value, size = 12, color = text, weight = 400) => {
@@ -1331,13 +1410,61 @@ function renderLanguages(config, snapshot, options = {}) {
   label(24, 62, `@${config.username}`, 13);
   label(24, 89, scope, 12, accent, 600);
   label(24, 110, "Current language bytes \xB7 Forks excluded");
-  shares.forEach((item, index) => {
+  if (compact && shares.length) {
+    const total = shares.reduce((sum, item) => sum + item.bytes, 0);
+    let offset = 0;
+    shares.forEach((item, index) => {
+      const start = offset;
+      offset = index === shares.length - 1 ? 532 : offset + 532 * item.bytes / total;
+      const end = offset;
+      const left = index === 0;
+      const right = index === shares.length - 1;
+      const radius = Math.min(9, (end - start) / 2);
+      const path = `M${start + (left ? radius : 0)} 0H${end - (right ? radius : 0)}${right ? `Q${end} 0 ${end} 9Q${end} 18 ${end - radius} 18` : "V18"}H${start + (left ? radius : 0)}${left ? `Q${start} 18 ${start} 9Q${start} 0 ${start + radius} 0` : "V0"}Z`;
+      const segment = `<path transform="translate(24 137)" d="${path}" fill="#${colors[item.name] ?? accent}"><title>${escapeSvg(item.name)}: ${item.percentage.toFixed(1)}%</title></path>`;
+      nodes.push(motion ? motion.wrapSector(segment) : segment);
+    });
+    shares.forEach((item, index) => {
+      const x = 24 + index % 2 * 274;
+      const y = 185 + Math.floor(index / 2) * 28;
+      nodes.push(`<circle cx="${x + 5}" cy="${y - 4}" r="5" fill="#${colors[item.name] ?? accent}"/>`);
+      const name = [...item.name].length > 20 ? `${[...item.name].slice(0, 19).join("")}\u2026` : item.name;
+      label(x + 19, y, name, 12, text, 600);
+      nodes.push(`<text x="${x + 258}" y="${y}" fill="#${text}" font-size="12" text-anchor="end">${item.percentage.toFixed(1)}%</text>`);
+    });
+  }
+  if (radial && shares.length) {
+    const total = shares.reduce((sum, item) => sum + item.bytes, 0);
+    const point = (angle, radius) => `${142 + radius * Math.cos(angle)} ${226 + radius * Math.sin(angle)}`;
+    let bytes = 0;
+    shares.forEach((item, index) => {
+      const start = -Math.PI / 2 + 2 * Math.PI * bytes / total;
+      bytes += item.bytes;
+      const end = index === shares.length - 1 ? 3 * Math.PI / 2 : -Math.PI / 2 + 2 * Math.PI * bytes / total;
+      const large = end - start > Math.PI ? 1 : 0;
+      let path = shares.length === 1 ? "M142 143A83 83 0 1 1 142 309A83 83 0 1 1 142 143ZM142 171A55 55 0 1 1 142 281A55 55 0 1 1 142 171Z" : `M${point(start, 83)}A83 83 0 ${large} 1 ${point(end, 83)}L${point(end, 55)}A55 55 0 ${large} 0 ${point(start, 55)}Z`;
+      if (!donut) path = shares.length === 1 ? "M142 143A83 83 0 1 1 142 309A83 83 0 1 1 142 143Z" : `M142 226L${point(start, 83)}A83 83 0 ${large} 1 ${point(end, 83)}Z`;
+      const sector = `<path d="${path}" fill="#${colors[item.name] ?? accent}" fill-rule="evenodd"><title>${escapeSvg(item.name)}: ${item.percentage.toFixed(1)}%</title></path>`;
+      nodes.push(motion ? motion.wrapSector(sector) : sector);
+      const y = 154 + index * 27;
+      nodes.push(`<circle cx="269" cy="${y - 4}" r="5" fill="#${colors[item.name] ?? accent}"/>`);
+      const name = [...item.name].length > 24 ? `${[...item.name].slice(0, 23).join("")}\u2026` : item.name;
+      label(283, y, name, 12, text, 600);
+      nodes.push(`<text x="548" y="${y}" fill="#${text}" font-size="12" text-anchor="end">${item.percentage.toFixed(1)}%</text>`);
+    });
+    if (motion) nodes.push(motion.center);
+  }
+  if (!compact && !radial) shares.forEach((item, index) => {
     const y = 139 + index * 39;
     label(24, y, [...item.name].length > 30 ? `${[...item.name].slice(0, 29).join("")}\u2026` : item.name, 12, text, 600);
     label(500, y, `${item.percentage.toFixed(1)}%`, 12);
     nodes.push(`<rect x="24" y="${y + 9}" width="532" height="7" rx="3" fill="#${border}"/>`);
-    if (item.percentage > 0) nodes.push(`<rect x="24" y="${y + 9}" width="${(532 * item.percentage / 100).toFixed(2)}" height="7" rx="3" fill="#${colors[item.name] ?? accent}"/>`);
+    if (item.percentage > 0) {
+      const bar = `<rect x="24" y="${y + 9}" width="${(532 * item.percentage / 100).toFixed(2)}" height="7" rx="3" fill="#${colors[item.name] ?? accent}"/>`;
+      nodes.push(motion ? motion.wrapBar(bar) : bar);
+    }
   });
+  if (motion) nodes.push(motion.extra);
   if (!shares.length) label(24, 145, metric.status === "complete" ? "No language bytes after filters" : "Language percentages unavailable");
   const footer = height - 60;
   nodes.push(`<path d="M24 ${footer - 16}H556" stroke="#${border}"/>`);
@@ -1345,7 +1472,7 @@ function renderLanguages(config, snapshot, options = {}) {
   label(24, footer + 18, "Bytes describe repositories, not time or personal authorship.", 10);
   const privateNote = snapshot.visibility === "private-authorized" ? "Private data enabled" : "";
   label(24, footer + 37, [options.demo ? "Sample data" : "Gitography", privateNote, metric.status !== "complete" ? "Incomplete data" : null].filter(Boolean).join(" \xB7 "), 10, accent, 600);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. Current repository language bytes. Forks excluded. ${privateNote} ${shares.map((item) => `${item.name}: ${item.percentage.toFixed(1)}%`).join(". ")} ${metric.status === "complete" ? "" : "Percentages unavailable because collection is incomplete."}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="580" height="${height}" viewBox="0 0 580 ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(title)}</title><desc id="description">${escapeSvg(`${scope}. Current repository language bytes. Forks excluded. ${privateNote} ${shares.map((item) => `${item.name}: ${item.percentage.toFixed(1)}%`).join(". ")} ${metric.status === "complete" ? "" : "Percentages unavailable because collection is incomplete."}${motion?.description ?? ""}`)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
 // src/core/render-activity-motion.ts

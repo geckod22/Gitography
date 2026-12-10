@@ -73,10 +73,12 @@ test('workspace output refuses parent and destination links and leaves external 
 test('public repository adapter generates a composition and publishes both outputs after success', async t => {
   const { env, checkout, channel } = await workspace(t);
   const commands = [];
-  const result = await runAction({ ...env, INPUT_TOKEN: 'synthetic-unused-token' }, { now, transport, command: value => commands.push(value) });
+  const result = await runAction({ ...env, INPUT_LANGUAGE_LAYOUT: 'donut', INPUT_LANGUAGE_MOTION: 'fill', INPUT_TOKEN: 'synthetic-unused-token' }, { now, transport, command: value => commands.push(value) });
   assert.deepEqual(result, { outputPath: 'assets/gitography.svg', changed: true });
   const svg = await readFile(join(checkout, 'assets/gitography.svg'), 'utf8');
   assert.match(svg, /Repository languages/);
+  assert.match(svg, /fill-rule="evenodd"/);
+  assert.match(svg, /language-fill-reveal/);
   assert.match(svg, /Activity calendar/);
   assert.ok(!svg.includes('synthetic-unused-token'));
   assert.equal(await readFile(channel, 'utf8'), 'output_path=assets/gitography.svg\nchanged=true\n');
