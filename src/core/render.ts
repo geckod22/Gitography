@@ -1,5 +1,6 @@
 import type { NormalizedConfig } from './config.ts';
 import type { DataSnapshot } from './results.ts';
+import { unavailableMetric } from './results.ts';
 
 const countFormatter = new Intl.NumberFormat('en-US');
 export function formatCount(value: number): string { return countFormatter.format(value); }
@@ -7,7 +8,7 @@ export function formatCount(value: number): string { return countFormatter.forma
 export function escapeSvg(value: string): string {
   return value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character] ?? character);
 }
-const labels = { stars: 'Stars', commits: 'Commits', prs: 'Pull requests', issues: 'Issues' } as const;
+const labels = { stars: 'Stars', commits: 'Commits', prs: 'Pull requests', merged_prs: 'Merged PRs', issues: 'Issues' } as const;
 type OverviewMetric = keyof typeof labels;
 function isOverview(value: string): value is OverviewMetric { return Object.hasOwn(labels, value); }
 function shorten(value: string, max: number): string {
@@ -25,12 +26,13 @@ export function renderOverview(config: NormalizedConfig, snapshot: DataSnapshot,
   const { bg, text, accent, border } = config.colors;
   const scope = config.scope === 'profile' ? 'GitHub profile' : 'Selected repositories';
   const displayed = config.show.filter(isOverview);
-  const allComplete = displayed.every(key => snapshot.metrics[key].status === 'complete');
+  const resultFor = (key: OverviewMetric) => snapshot.metrics[key] ?? unavailableMetric<number>(['not-requested']);
+  const allComplete = displayed.every(key => resultFor(key).status === 'complete');
   const notes = [options.demo ? 'Sample data' : null, snapshot.visibility === 'private-authorized' ? 'Private data enabled' : null, !allComplete ? 'Incomplete data' : null].filter(Boolean).join(' · ');
   const description = `${scope}. Last 365 days in UTC; today is partial. ${displayed.map(key => {
-    const result = snapshot.metrics[key];
+    const result = resultFor(key);
     return `${labels[key]}: ${result.status === 'unavailable' ? 'unavailable' : `${result.value}${result.status === 'partial' ? ' (partial sample)' : ''}`}`;
-  }).join('. ')}. ${notes}`;
+  }).join('. ')}. ${notes}${displayed.includes('merged_prs') ? '. Merged PRs are authored by the user and counted by merge date, across all target branches. Only visible PR records are included; anonymous private contribution counts are not added.' : ''}`;
   const nodes: string[] = [];
   const line = (x: number, y: number, value: string, size = 12, color = text, weight = 400): void => {
     nodes.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="#${color}">${escapeSvg(value)}</text>`);
@@ -43,18 +45,18 @@ export function renderOverview(config: NormalizedConfig, snapshot: DataSnapshot,
   line(24, 109, 'Last 365 days · UTC');
   const column = 536 / displayed.length;
   displayed.forEach((key, index) => {
-    const result = snapshot.metrics[key];
+    const result = resultFor(key);
     const x = 24 + index * column;
     const value = result.status === 'unavailable' ? '—' : formatCount(result.value);
     const size = Math.min(29, Math.floor((column - 12) / Math.max([...value].length, 1) / 0.65));
     line(x, 153, value, Math.max(8, size), text, 600);
     line(x, 175, labels[key], 12, text, 600);
-    line(x, 192, result.status === 'partial' ? 'Partial sample' : result.status === 'unavailable' ? 'Unavailable' : key === 'stars' ? 'Current' : key === 'commits' && config.scope === 'repositories' ? 'Default branch' : 'Last 365 days', 10);
+    line(x, 192, result.status === 'partial' ? 'Partial sample' : result.status === 'unavailable' ? 'Unavailable' : key === 'stars' ? 'Current' : key === 'merged_prs' ? 'By merge date' : key === 'commits' && config.scope === 'repositories' ? 'Default branch' : 'Last 365 days', 10);
   });
   nodes.push(`<path d="M24 204H556" stroke="#${border}"/>`);
   // Observation freshness is distinct from assembly time. Never label an older source fresh.
   const observed = displayed.flatMap(key => {
-    const source = snapshot.metrics[key].provenance;
+    const source = resultFor(key).provenance;
     return source ? [source.observedAt] : [];
   }).sort();
   const updated = observed[0];

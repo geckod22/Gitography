@@ -13,11 +13,14 @@ Each Action invocation receives **one** `token`. It never combines credentials o
 | Own private profile contribution counters/calendar | Explicit private opt-in; authenticated classic/OAuth credential belonging to `username`, with `read:user` or its encompassing `user` scope; complete GraphQL response |
 | Own private profile stars/languages | Explicit private opt-in; same-user classic/OAuth credential with `repo`; complete owned-repository listing and successful requested metadata/language reads |
 | Private profile combining activity and owned metadata | The same credential must satisfy both requirements: profile-reading scope and `repo` |
+| Own private profile Merged PRs | Explicit opt-in; same-user classic/OAuth credential with profile-reading scope and `repo`; all visible authored merged-PR pages must validate |
 | Selected private repositories | Explicit private opt-in and an authorized credential, including a selected-repository fine-grained token or installation token where sufficient; every effective repository and requested endpoint must succeed |
 
 Prefer a classic token with **no scopes** for public profile activity. `public_repo` is accepted as public-only capability but is broader than necessary. Do not broaden a read-only profile token to `repo` merely to display default stars: use activity-only profile cards or explicitly selected repository scope when that meets the requirement. Gitography makes read-only API calls regardless of broader capabilities on a supplied credential.
 
 ## What the verifier proves
+
+`merged_prs` requires actual PR-record access. Public profile use follows the existing no-private-scope verifier. Private profile use additionally requires `repo` alongside `read:user` (or `user`), and the access-policy evidence carries a separate `privateMergedPullRequests` capability. A read:user-only token is rejected before GraphQL collection. Selected private merged-only cards require Metadata and Pull requests read, verified by endpoint success, without requiring commits or issues access. Counts cover only records visible to the credential, not inaccessible repositories or anonymous private contributions. Existing activity-only credentials and paths remain unchanged when this metric is not requested.
 
 `streak_period=all-time` uses the existing profile authorization path and the same credential for all historical GraphQL requests. It does not broaden permissions, enable private collection, or accept fine-grained profile credentials. Public verification occurs before history collection; private history still requires same-user profile-reading access. No all-time selected-repository path is implemented.
 

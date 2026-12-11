@@ -12,6 +12,16 @@ node src/node/cli.ts --demo --username=example --show=stars,commits,prs,issues,l
 
 Demo cards use fictional values and visibly display Sample data. Statistics, languages, and calendars support standalone or composed output, light/dark palettes, color overrides, plain-text titles, and ordered sections. See [composition](RENDERING.md), [languages](RENDERING.md), and [calendar](RENDERING.md).
 
+## Merged pull requests
+
+```sh
+node src/node/cli.ts --demo --username=example --show=stars,commits,prs,merged_prs,issues --output=.cache/merged-prs.svg
+node src/node/cli.ts --username=example --scope=repositories --repositories=example/app --show=merged_prs --output=.cache/merged-repository.svg
+node --env-file=.env src/node/cli.ts --username=example --show=merged_prs --public-token-only --output=.cache/merged-profile.svg
+```
+
+The profile command uses `GITOGRAPHY_TOKEN` with a trusted public-only declaration. The CLI remains public-only; it does not collect private merged PRs. The optional counter filters by merge date, not opening date, within the shared 365-date interval. Collection is bounded and fails rather than publishing truncated results. See [collection](COLLECTION.md#merged-pull-requests).
+
 ## Language layouts
 
 Use `--show=languages --language_layout=compact` for a segmented bar and two-column legend, `--language_layout=donut` for an annular chart with a side legend, or `--language_layout=pie` for a pie chart with a side legend. Omit `--language_layout` to retain the default `bars`. This option also works with live collection and composed cards, without changing filters or API requests.

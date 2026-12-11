@@ -10,6 +10,7 @@ export interface CredentialEvidence {
   publicOnly: boolean;
   publicProfile: boolean;
   privateProfile: boolean;
+  privateMergedPullRequests?: boolean;
   privateOwnedRepositories: boolean;
   verifiedRepositories: readonly string[];
 }
@@ -37,7 +38,7 @@ export function collectionAccessPolicy(config: NormalizedConfig, context: Access
     throw new AccessPolicyError('Invalid collection access context.');
   }
   const evidence = context.evidence;
-  const profileActivity = config.scope === 'profile' && config.show.some(section => ['commits', 'prs', 'issues', 'activity', 'streaks'].includes(section));
+  const profileActivity = config.scope === 'profile' && config.show.some(section => ['commits', 'prs', 'merged_prs', 'issues', 'activity', 'streaks'].includes(section));
   if (!context.includePrivate) {
     // A personal token with private access is also unsafe for public-profile aggregates.
     if (evidence && !evidence.publicOnly) throw new AccessPolicyError('Public collection requires a credential verified to have no private access.');
@@ -47,6 +48,7 @@ export function collectionAccessPolicy(config: NormalizedConfig, context: Access
   if (!evidence || evidence.publicOnly) throw new AccessPolicyError('Private collection requires an authorized credential.');
   if (config.scope === 'profile') {
     if (profileActivity && !evidence.privateProfile) throw new AccessPolicyError('Private profile aggregate access has not been verified.');
+    if (config.show.includes('merged_prs') && !evidence.privateMergedPullRequests) throw new AccessPolicyError('Private profile merged pull request access has not been verified.');
     if (config.show.some(section => ['stars', 'languages'].includes(section)) && !evidence.privateOwnedRepositories) {
       throw new AccessPolicyError('Private owned-repository coverage has not been verified.');
     }

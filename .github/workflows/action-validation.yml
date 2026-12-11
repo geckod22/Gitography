@@ -60,7 +60,7 @@ jobs:
           scope: repositories
           repositories: ${{ inputs.public_repository }}
           token: ''
-          show: stars,commits,prs,issues,languages,activity
+          show: stars,commits,prs,merged_prs,issues,languages,activity
           output: artifacts/validation/public.svg
       - name: Record the valid baseline
         run: node scripts/verify-action-workflow.mjs snapshot
@@ -107,7 +107,7 @@ jobs:
           scope: repositories
           repositories: ${{ github.repository }}
           include_private: 'true'
-          show: stars,commits,prs,issues,languages,activity
+          show: stars,commits,prs,merged_prs,issues,languages,activity
           output: artifacts/validation/private-repository.svg
       - name: Generate public profile aggregates with verified public-only scopes
         if: inputs.run_profile_tests
@@ -116,7 +116,7 @@ jobs:
         with:
           username: ${{ inputs.username }}
           token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
-          show: stars,commits,prs,issues,languages,activity
+          show: stars,commits,prs,merged_prs,issues,languages,activity
           output: artifacts/validation/public-profile.svg
       - name: Generate authorized private profile aggregates
         if: inputs.run_profile_tests && inputs.run_private_tests

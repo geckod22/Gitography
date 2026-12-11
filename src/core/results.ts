@@ -101,6 +101,7 @@ export interface CollectedMetrics {
   stars: MetricResult<number>;
   commits: MetricResult<number>;
   prs: MetricResult<number>;
+  merged_prs?: MetricResult<number>;
   issues: MetricResult<number>;
   languages: MetricResult<LanguageBytes[]>;
   activity: MetricResult<CalendarValue>;
@@ -128,7 +129,7 @@ export function createDataSnapshot(config: NormalizedConfig, policy: AccessPolic
   if (!Number.isFinite(Date.parse(period.to)) || Date.parse(period.to) > now.getTime()) throw new Error('Snapshot period is later than collection.');
   const requested: MetricResult<unknown>[] = config.show.map(section => section === 'streaks'
     ? config.streakPeriod === 'all-time' ? metrics.activityHistory ?? unavailableMetric(['not-requested']) : metrics.activity
-    : metrics[section]);
+    : metrics[section] ?? unavailableMetric(['not-requested']));
   for (const metric of Object.values(metrics)) {
     if (metric.provenance && Date.parse(metric.provenance.observedAt) > now.getTime()) throw new Error('Metric observation is later than snapshot collection.');
   }

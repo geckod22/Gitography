@@ -12,7 +12,7 @@ Add the Action to a workflow using the [complete setup example](../../README.md#
 | exclude_repos | Empty | Remove selected repositories from every metric; repository scope only |
 | exclude_languages | Empty | Comma-separated supported language names to remove before calculating percentages |
 | period | last-year | Activity covers 365 UTC dates including partial today; no other period is supported |
-| show | stars,commits,prs,issues | Choose and order stars, commits, prs, issues, languages, activity, streaks |
+| show | stars,commits,prs,issues | Choose and order stars, commits, prs, merged_prs, issues, languages, activity, streaks |
 | theme | github-dark | github-dark or github-light |
 | language_layout | bars | bars, compact, donut, pie, planetary, or ribbons; include languages in show |
 | language_motion | static | static for all; fill for bars/compact/donut/pie; orbit for donut; flow for bars/compact; animated for planetary/ribbons |

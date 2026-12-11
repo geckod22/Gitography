@@ -22,6 +22,14 @@ The repository calendar is not a filtered copy of the GitHub contribution calend
 
 The period contains exactly 365 UTC calendar dates: today plus the previous 364 dates. Today is partial and ends at collection time. All period-based metrics use the same boundaries. Stars and language bytes remain current snapshots, not activity-period counts.
 
+## Merged PRs
+
+`merged_prs` is an optional overview counter for PRs authored by `username` with `mergedAt`/`merged_at` in the common 365-date UTC interval, inclusive of the collection cutoff. Any target branch and merger are eligible; opening before the interval is allowed. Closed-but-unmerged PRs are excluded. `prs` keeps its existing semantics, and merged events are never added to calendars or streaks. No merge rate is inferred from counters covering different PR cohorts.
+
+Profile scope counts authored PR records visible through the API across repository owners. Public mode is public-only; private profile mode requires same-user classic profile-reading plus repo access and counts only credential-visible records. Anonymous restricted contribution counts cannot be attributed to merged PRs and are not added. No complete-private-history claim is made. Repository scope counts only the effective selection, including forks; exclusions happen before requests. Deduplication identity is base repository plus PR number; conflicting/repeated records during pagination fail rather than inflate totals.
+
+Both sources descend by update time, validate `created <= merged <= updated`, and filter by merge time. Reaching an update older than the interval proves later records cannot contain eligible merges. Otherwise every page must be read within the documented bound. Caps, malformed identities/timestamps, missing coverage and denied endpoints reject generation, preserving the previous output. APIs are not an atomic snapshot; changes during pagination may require a rerun.
+
 ## Repository selection and exclusions
 
 Repository scope requires an explicit comma-separated `repositories` selection of at most 20 distinct `owner/name` entries. Exclusions must belong to that selection and leave at least one effective repository. The shared validator enforces these rules; see [CONFIGURATION.md](CONFIGURATION.md).

@@ -36,6 +36,25 @@ with:
 
 Use exclude_repos to remove a selected repository from every metric. Profile scope does not allow repository selection or exclusions. Different scopes can produce different counts, even for the same username.
 
+## Merged pull requests
+
+Add `merged_prs` to `show` for a **Merged PRs** counter:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: stars,commits,prs,merged_prs,issues
+```
+
+The counter measures pull requests **created by the requested user and merged during the last 365 UTC dates**, up to collection time. It uses the merge date, across all target branches, regardless of who performed the merge. A PR opened before the period but merged inside it counts; a PR closed without a merge does not. `prs` keeps its existing opening/contribution semantics. No merge percentage is calculated because PRs opened and PRs merged in a period can be different sets.
+
+In profile scope, this counts authored PR records visible through GitHub's API, including contributions to other owners' repositories. Public mode counts public records only. Private profile mode requires `include_private: 'true'` and a same-user classic token with **read:user and repo**; read:user alone cannot read private PR records. Private coverage is limited to records accessible to the credential, not all private activity or anonymous calendar counts. See [credentials](CREDENTIALS.md#merged-pr-credentials).
+
+In repository scope, only the effective repository selection is counted. `exclude_repos` removes a repository before any requests. Public repositories need no PAT; selected private repositories require authorized PR access. Forks are eligible for this counter. Each PR is counted once per base repository and number.
+
+The option is off by default, does not alter the calendar or streaks, and triggers additional requests only when selected. Incomplete pagination, denied access or malformed data fail generation and preserve the previous image. See [examples](../../examples/README.md#merged-pull-requests).
+
 ## Languages and calendar
 
 ### Language layouts

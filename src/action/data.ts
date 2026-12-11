@@ -11,6 +11,7 @@ import { collectCard } from '../node/card-data.ts';
 import { verifyProfileCredential } from './credentials.ts';
 import { collectProfileHistory } from '../core/profile-history.ts';
 import { ActionError } from './errors.ts';
+import { collectMergedPullRequests } from '../core/merged-prs.ts';
 
 interface Options { includePrivate: boolean; token: string; transport?: typeof fetch; now?: () => Date }
 type Client = ReturnType<typeof createClient>;
@@ -77,7 +78,9 @@ async function metadataMetrics(config: NormalizedConfig, client: Client, reposit
 }
 
 export async function collectActionCard(config: NormalizedConfig, options: Options): Promise<DataSnapshot> {
-  const profileActivity = config.scope === 'profile' && config.show.some(key => ['commits', 'prs', 'issues', 'activity', 'streaks'].includes(key));
+  const profileContributions = config.scope === 'profile' && config.show.some(key => ['commits', 'prs', 'issues', 'activity', 'streaks'].includes(key));
+  const profileMerged = config.scope === 'profile' && config.show.includes('merged_prs');
+  const profileActivity = profileContributions || profileMerged;
   const calendarRequested = config.show.includes('activity') || config.show.includes('streaks');
   const owned = config.show.some(key => key === 'stars' || key === 'languages');
   if (!options.includePrivate) {
@@ -88,14 +91,15 @@ export async function collectActionCard(config: NormalizedConfig, options: Optio
     return collectCard(config, { ...(profileActivity ? { token: options.token, publicOnlyConfirmed: true } : {}), ...(options.transport ? { transport: options.transport } : {}), ...(options.now ? { now: options.now } : {}) });
   }
   if (!options.token) throw new ActionError('Private collection requires an explicit credential.');
-  if (config.scope === 'profile') await verifyProfileCredential(config.username, options.token, true, owned, profileActivity, options.transport);
+  if (config.scope === 'profile') await verifyProfileCredential(config.username, options.token, true, owned, profileActivity, options.transport, profileMerged);
   const clock = options.now ?? (() => new Date());
   const period = createActivityPeriod(clock());
   const client = createClient({ username: config.username, token: options.token, ...(options.transport ? { transport: options.transport } : {}) });
   const metrics = emptyMetrics();
   const repositories: Record<string, unknown>[] = [];
+  if (config.show.includes('merged_prs')) metrics.merged_prs = measuredMetric(await collectMergedPullRequests(config, period, { username: config.username, token: options.token, includePrivate: true, ...(options.transport ? { transport: options.transport } : {}) }), { source: config.scope === 'profile' ? 'graphql' : 'rest', observedAt: period.to });
   if (config.scope === 'profile') {
-    if (profileActivity) {
+    if (profileContributions) {
       const fields = calendarRequested ? 'contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }' : '';
       const query = `query PersonalProfile($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { startedAt endedAt totalCommitContributions totalPullRequestContributions totalIssueContributions ${fields} } } }`;
       const value = profileCollection((await client.request(`${API_ORIGIN}/graphql`, { query, variables: { login: config.username, from: period.from, to: period.to } })).value, period);
@@ -139,6 +143,7 @@ export async function collectActionCard(config: NormalizedConfig, options: Optio
   }
   const policy = collectionAccessPolicy(config, { environment: 'personal', includePrivate: true, evidence: {
     publicOnly: false, publicProfile: profileActivity, privateProfile: profileActivity, privateOwnedRepositories: config.scope === 'profile' && owned,
+    privateMergedPullRequests: profileMerged,
     verifiedRepositories: config.scope === 'repositories' ? config.effectiveRepositories : [],
   } });
   const snapshot = createDataSnapshot(config, policy, clock(), metrics);
