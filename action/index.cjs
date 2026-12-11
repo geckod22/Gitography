@@ -50,7 +50,7 @@ var CONFIG_SCHEMA = {
   text: { description: "Text override", default: null },
   accent: { description: "Accent override", default: null },
   border: { description: "Border override", default: null },
-  show: { description: "Visible sections in order", default: "stars,commits,prs,issues", values: ["stars", "commits", "prs", "issues", "languages", "activity", "streaks"] },
+  show: { description: "Visible sections in order", default: "stars,commits,prs,issues", values: ["stars", "commits", "prs", "merged_prs", "issues", "languages", "activity", "streaks"] },
   title: { description: "Plain-text custom heading", default: null, limit: 80 }
 };
 var SUPPORTED_LANGUAGES = ["C", "C++", "C#", "CSS", "Go", "HTML", "Java", "JavaScript", "Jupyter Notebook", "Kotlin", "Lua", "PHP", "Python", "Ruby", "Rust", "Scala", "Shell", "Swift", "TypeScript", "Vue"];
@@ -119,7 +119,7 @@ function normalizeConfiguration(input) {
       colors2[key] = color.toLowerCase();
     }
   }
-  const show = list("show", values.show ?? CONFIG_SCHEMA.show.default, 7, (item) => choice("show", item, CONFIG_SCHEMA.show.values)).map((item) => choice("show", item, CONFIG_SCHEMA.show.values));
+  const show = list("show", values.show ?? CONFIG_SCHEMA.show.default, 8, (item) => choice("show", item, CONFIG_SCHEMA.show.values)).map((item) => choice("show", item, CONFIG_SCHEMA.show.values));
   if (!show.length) fail("show", "Select at least one visible section.");
   if (streakPeriod === "all-time" && (scope !== "profile" || !show.includes("streaks"))) fail("streak_period", "All-time streaks require profile scope and streaks in show.");
   const title = values.title ?? (scope === "profile" ? "GitHub profile" : "Selected repositories");
@@ -154,7 +154,7 @@ function collectionAccessPolicy(config, context) {
     throw new AccessPolicyError("Invalid collection access context.");
   }
   const evidence = context.evidence;
-  const profileActivity = config.scope === "profile" && config.show.some((section) => ["commits", "prs", "issues", "activity", "streaks"].includes(section));
+  const profileActivity = config.scope === "profile" && config.show.some((section) => ["commits", "prs", "merged_prs", "issues", "activity", "streaks"].includes(section));
   if (!context.includePrivate) {
     if (evidence && !evidence.publicOnly) throw new AccessPolicyError("Public collection requires a credential verified to have no private access.");
     if (profileActivity && !evidence?.publicProfile) throw new AccessPolicyError("Public profile activity access has not been verified.");
@@ -163,6 +163,7 @@ function collectionAccessPolicy(config, context) {
   if (!evidence || evidence.publicOnly) throw new AccessPolicyError("Private collection requires an authorized credential.");
   if (config.scope === "profile") {
     if (profileActivity && !evidence.privateProfile) throw new AccessPolicyError("Private profile aggregate access has not been verified.");
+    if (config.show.includes("merged_prs") && !evidence.privateMergedPullRequests) throw new AccessPolicyError("Private profile merged pull request access has not been verified.");
     if (config.show.some((section) => ["stars", "languages"].includes(section)) && !evidence.privateOwnedRepositories) {
       throw new AccessPolicyError("Private owned-repository coverage has not been verified.");
     }
@@ -573,7 +574,7 @@ function calendarValue(period, counts) {
 function createDataSnapshot(config, policy, now, metrics, period = createActivityPeriod(now)) {
   if (config.scope !== policy.scope || policy.visibility === "private-authorized" && policy.cache !== "isolated-personal" || policy.visibility === "public" && policy.cache !== "public") throw new Error("Snapshot access policy mismatch.");
   if (!Number.isFinite(Date.parse(period.to)) || Date.parse(period.to) > now.getTime()) throw new Error("Snapshot period is later than collection.");
-  const requested = config.show.map((section) => section === "streaks" ? config.streakPeriod === "all-time" ? metrics.activityHistory ?? unavailableMetric(["not-requested"]) : metrics.activity : metrics[section]);
+  const requested = config.show.map((section) => section === "streaks" ? config.streakPeriod === "all-time" ? metrics.activityHistory ?? unavailableMetric(["not-requested"]) : metrics.activity : metrics[section] ?? unavailableMetric(["not-requested"]));
   for (const metric of Object.values(metrics)) {
     if (metric.provenance && Date.parse(metric.provenance.observedAt) > now.getTime()) throw new Error("Metric observation is later than snapshot collection.");
   }
@@ -670,13 +671,13 @@ async function collectRepositoryActivity(options) {
   const add = (kind, id, time2) => {
     const validId = kind === "commits" ? typeof id === "string" && id.trim().length > 0 : typeof id === "number" && Number.isSafeInteger(id) && id > 0;
     if (!validId || typeof time2 !== "string") throw new Error("Malformed activity record.");
-    const instant = Date.parse(time2);
-    if (!Number.isFinite(instant)) throw new Error("Malformed activity timestamp.");
-    if (instant < from || instant > to) return;
+    const instant2 = Date.parse(time2);
+    if (!Number.isFinite(instant2)) throw new Error("Malformed activity timestamp.");
+    if (instant2 < from || instant2 > to) return;
     const key = `${kind}:${id}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const day = new Date(instant).toISOString().slice(0, 10);
+    const day = new Date(instant2).toISOString().slice(0, 10);
     if (!Object.hasOwn(days, day)) throw new Error("Activity falls outside the calendar.");
     counts[kind] = countValue(counts[kind] + 1);
     days[day] = countValue((days[day] ?? 0) + 1);
@@ -740,6 +741,127 @@ async function collectRepositoryActivity(options) {
   }
 }
 
+// src/core/merged-prs.ts
+var QUERY = `query MergedPullRequests($login: String!, $after: String) {
+ user(login: $login) { login pullRequests(first: 100, after: $after, states: MERGED, orderBy: {field: UPDATED_AT, direction: DESC}) {
+  totalCount pageInfo { hasNextPage endCursor }
+  nodes { id number createdAt updatedAt mergedAt author { login } repository { nameWithOwner isPrivate } }
+ } }
+}`;
+function instant(value) {
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) throw new Error("Invalid merged pull request timestamp.");
+  return Date.parse(value);
+}
+function repositoryName(value) {
+  if (typeof value !== "string" || !/^[\w.-]+\/[\w.-]{1,100}$/.test(value) || [".", ".."].includes(value.split("/")[1] ?? "")) throw new Error("Invalid merged pull request repository.");
+  return value.toLowerCase();
+}
+function authoredBy(value, username) {
+  if (value === null) return false;
+  const login2 = object(value).login;
+  if (typeof login2 !== "string" || !login2) throw new Error("Invalid merged pull request author.");
+  return login2.toLowerCase() === username;
+}
+async function collectMergedPullRequests(config, period, options) {
+  const from = instant(period.from), to = instant(period.to);
+  if (from > to || typeof options.includePrivate !== "boolean" || options.username !== config.username || options.includePrivate && !options.token) throw new Error("Invalid merged pull request collection context.");
+  if (config.scope === "profile" && !options.token) throw new Error("Merged profile pull requests require a verified credential.");
+  const { token, ...clientOptions } = options;
+  const client = createClient({ ...clientOptions, ...token && (config.scope === "profile" || options.includePrivate) ? { token } : {} });
+  let total = 0;
+  const seen = /* @__PURE__ */ new Set();
+  const seenIds = /* @__PURE__ */ new Set();
+  const maxPages = options.maxPages ?? 10;
+  if (config.scope === "profile") {
+    let cursor = null;
+    const cursors = /* @__PURE__ */ new Set();
+    let previousUpdated = Infinity;
+    let expectedTotal;
+    for (let page = 0; page < maxPages; page++) {
+      const envelope = object((await client.request(`${API_ORIGIN}/graphql`, { query: QUERY, variables: { login: config.username, after: cursor } })).value);
+      if ("errors" in envelope) throw new Error("Merged pull request query was incomplete.");
+      const user = object(object(envelope.data).user);
+      if (typeof user.login !== "string" || user.login.toLowerCase() !== config.username) throw new Error("Merged pull request profile identity mismatch.");
+      const connection = object(user.pullRequests);
+      const countTotal = count(connection.totalCount);
+      if (expectedTotal !== void 0 && expectedTotal !== countTotal) throw new Error("Merged pull request collection changed during pagination.");
+      expectedTotal = countTotal;
+      if (!Array.isArray(connection.nodes) || connection.nodes.length > 100) throw new Error("Invalid merged pull request page.");
+      const info = object(connection.pageInfo);
+      if (typeof info.hasNextPage !== "boolean") throw new Error("Invalid merged pull request pagination.");
+      let beforeWindow = false;
+      for (const raw of connection.nodes) {
+        const node = object(raw);
+        const repository2 = object(node.repository);
+        const name = repositoryName(repository2.nameWithOwner);
+        if (typeof repository2.isPrivate !== "boolean" || repository2.isPrivate && !options.includePrivate) throw new Error("Unexpected merged pull request visibility.");
+        if (repository2.isPrivate && config.title.toLowerCase().includes(name)) throw new Error("Custom titles must not contain private repository identities.");
+        if (!authoredBy(node.author, config.username) || typeof node.id !== "string" || !node.id || count(node.number) < 1) throw new Error("Merged pull request identity mismatch.");
+        const key = `${name}:${node.number}`;
+        if (seen.has(key) || seenIds.has(node.id)) throw new Error("Duplicate merged pull request during pagination.");
+        seen.add(key);
+        seenIds.add(node.id);
+        const created = instant(node.createdAt), updated = instant(node.updatedAt), merged = instant(node.mergedAt);
+        if (created > merged || merged > updated || updated > previousUpdated) throw new Error("Invalid merged pull request chronology.");
+        previousUpdated = updated;
+        if (updated < from) beforeWindow = true;
+        if (merged >= from && merged <= to) total = countValue(total + 1);
+      }
+      if (seen.size > countTotal || info.hasNextPage && (!connection.nodes.length || seen.size >= countTotal)) throw new Error("Inconsistent merged pull request page count.");
+      if (!info.hasNextPage) {
+        if (seen.size !== countTotal) throw new Error("Merged pull request coverage is incomplete.");
+        return total;
+      }
+      if (beforeWindow) return total;
+      if (typeof info.endCursor !== "string" || !info.endCursor || cursors.has(info.endCursor)) throw new Error("Unsafe merged pull request cursor.");
+      cursors.add(info.endCursor);
+      cursor = info.endCursor;
+    }
+    throw new Error("Merged pull request page cap reached; complete totals are unavailable.");
+  }
+  for (const name of config.effectiveRepositories) {
+    const root = `${API_ORIGIN}/repos/${name}`;
+    const metadata = object((await client.request(root)).value);
+    if (repositoryName(metadata.full_name) !== name || typeof metadata.private !== "boolean" || metadata.private && !options.includePrivate) throw new Error("Merged pull request repository identity or visibility mismatch.");
+    if (metadata.private && config.title.toLowerCase().includes(name)) throw new Error("Custom titles must not contain private repository identities.");
+    const initial = new URL(`${root}/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=1`);
+    let next = initial.href;
+    let page = 0;
+    let previousUpdated = Infinity;
+    while (next) {
+      if (++page > maxPages) throw new Error("Merged pull request page cap reached; complete totals are unavailable.");
+      const link = new URL(next);
+      if (link.origin !== API_ORIGIN || link.username || link.password || link.hash || link.pathname !== initial.pathname && !/^\/repositories\/\d+\/pulls$/.test(link.pathname) || link.searchParams.getAll("page").length !== 1 || link.searchParams.get("page") !== String(page)) throw new Error("Unsafe merged pull request pagination.");
+      const url = new URL(initial);
+      url.searchParams.set("page", String(page));
+      const result = await client.request(url.href);
+      if (!Array.isArray(result.value) || result.value.length > 100 || result.next && !result.value.length) throw new Error("Invalid merged pull request list.");
+      let beforeWindow = false;
+      for (const raw of result.value) {
+        const item = object(raw);
+        const number = count(item.number);
+        if (number < 1 || item.state !== "closed" || typeof item.url !== "string" || item.url.toLowerCase() !== `${root}/pulls/${number}`) throw new Error("Merged pull request identity mismatch.");
+        const base = object(object(item.base).repo);
+        if (repositoryName(base.full_name) !== name || base.private !== metadata.private) throw new Error("Merged pull request base repository mismatch.");
+        const key = `${name}:${number}`;
+        if (seen.has(key)) throw new Error("Duplicate merged pull request during pagination.");
+        seen.add(key);
+        const created = instant(item.created_at), updated = instant(item.updated_at);
+        if (created > updated || updated > previousUpdated) throw new Error("Invalid merged pull request chronology.");
+        previousUpdated = updated;
+        if (updated < from) beforeWindow = true;
+        if (item.merged_at === null) continue;
+        const merged = instant(item.merged_at);
+        if (created > merged || merged > updated) throw new Error("Invalid merged pull request chronology.");
+        if (authoredBy(item.user, config.username) && merged >= from && merged <= to) total = countValue(total + 1);
+      }
+      if (beforeWindow) break;
+      next = result.next;
+    }
+  }
+  return total;
+}
+
 // src/core/public-repositories.ts
 async function publicRepositories(config, client) {
   const repositories = [];
@@ -787,6 +909,7 @@ function demoOverview(config, now) {
     commits: measuredMetric(642, provenance),
     prs: measuredMetric(38, provenance),
     issues: measuredMetric(16, provenance),
+    ...config.show.includes("merged_prs") ? { merged_prs: measuredMetric(27, provenance) } : {},
     languages: unavailableMetric(["not-requested"]),
     activity: unavailableMetric(["not-requested"])
   };
@@ -833,7 +956,7 @@ async function collectPublicOverview(config, options = {}) {
 }
 
 // src/core/profile-overview.ts
-var QUERY = `query PublicOverview($login: String!, $from: DateTime!, $to: DateTime!) {
+var QUERY2 = `query PublicOverview($login: String!, $from: DateTime!, $to: DateTime!) {
  user(login: $login) { contributionsCollection(from: $from, to: $to) {
   startedAt endedAt totalCommitContributions totalIssueContributions totalPullRequestContributions
  } }
@@ -852,7 +975,7 @@ async function collectProfileOverview(config, options) {
   };
   const counts = { commits: 0, prs: 0, issues: 0 };
   if (needsActivity) {
-    const result = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY, variables: { login: config.username, from: period.from, to: period.to } });
+    const result = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY2, variables: { login: config.username, from: period.from, to: period.to } });
     const envelope = object(result.value);
     if ("errors" in envelope) throw new Error("Profile query failed; partial data was rejected.");
     const data = object(envelope.data);
@@ -1005,7 +1128,7 @@ async function collectProfileHistory(config, period, annual, options) {
 }
 
 // src/core/calendar-data.ts
-var QUERY2 = `query Calendar($login: String!, $from: DateTime!, $to: DateTime!) {
+var QUERY3 = `query Calendar($login: String!, $from: DateTime!, $to: DateTime!) {
  user(login: $login) { contributionsCollection(from: $from, to: $to) {
   startedAt endedAt contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }
  } }
@@ -1023,7 +1146,7 @@ async function collectCalendar(config, options = {}) {
     if (!options.token || options.publicOnlyConfirmed !== true) throw new Error("Profile calendar requires GITOGRAPHY_TOKEN and --public-token-only confirmation.");
     if ([...options.token].some((char) => char.charCodeAt(0) < 33 || char.charCodeAt(0) > 126)) throw new Error("Invalid public credential format.");
     const client = createClient({ username: config.username, token: options.token, ...options.transport ? { transport: options.transport } : {} });
-    const response = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY2, variables: { login: config.username, from: period.from, to: period.to } });
+    const response = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY3, variables: { login: config.username, from: period.from, to: period.to } });
     validatedCalendar = profileCalendar(profileCollection(response.value, period), period);
   } else {
     for (const repository2 of config.effectiveRepositories) {
@@ -1068,12 +1191,13 @@ async function collectCard(config, options = {}) {
     languages: unavailableMetric(["not-requested"]),
     activity: unavailableMetric(["not-requested"])
   };
-  const overview = config.show.filter((key) => key !== "languages" && key !== "activity" && key !== "streaks");
+  const overview = config.show.filter((key) => key !== "languages" && key !== "activity" && key !== "streaks" && key !== "merged_prs");
   const activity = config.show.includes("activity") || config.show.includes("streaks");
-  if (!options.demo && config.scope === "profile" && (overview.some((key) => key !== "stars") || activity) && (!options.token || options.publicOnlyConfirmed !== true)) {
+  if (!options.demo && config.scope === "profile" && (overview.some((key) => key !== "stars") || activity || config.show.includes("merged_prs")) && (!options.token || options.publicOnlyConfirmed !== true)) {
     throw new Error("Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.");
   }
   let repositoryCalendar;
+  if (config.show.includes("merged_prs")) metrics.merged_prs = measuredMetric(options.demo ? 27 : await collectMergedPullRequests(config, period, { username: config.username, includePrivate: false, ...config.scope === "profile" && options.token ? { token: options.token } : {}, ...options.transport ? { transport: options.transport } : {} }), { source: config.scope === "profile" ? "graphql" : "rest", observedAt: period.to });
   if (overview.length) {
     const sectionConfig = { ...config, show: overview };
     const snapshot2 = options.demo ? demoOverview(sectionConfig, started) : config.scope === "profile" ? await collectProfileOverview(sectionConfig, {
@@ -1103,7 +1227,7 @@ async function collectCard(config, options = {}) {
 }
 
 // src/action/credentials.ts
-async function verifyProfileCredential(username, token, includePrivate, ownedRepositories2, activity, transport) {
+async function verifyProfileCredential(username, token, includePrivate, ownedRepositories2, activity, transport, mergedPullRequests = false) {
   if (!/^gh[po]_/.test(token)) throw new ActionError("Automatic profile verification requires a classic PAT or OAuth token with verifiable scopes. Fine-grained and installation tokens are not verified for profile aggregates.");
   const client = createClient({ username, token, ...transport ? { transport } : {} });
   let response;
@@ -1121,6 +1245,7 @@ async function verifyProfileCredential(username, token, includePrivate, ownedRep
   }
   if (login2.toLowerCase() !== username) throw new ActionError("Private profile collection requires a credential belonging to the requested user.");
   if (ownedRepositories2 && !scopes.includes("repo")) throw new ActionError("Private profile stars/languages require complete owned-repository access. Use repository scope with a selected-repository token, or a separately authorized classic repo credential.");
+  if (mergedPullRequests && !scopes.includes("repo")) throw new ActionError("Private profile merged PRs require classic repo access in addition to profile-reading access. A read:user token alone cannot read private PR records.");
   if (activity && !scopes.includes("read:user") && !scopes.includes("user")) throw new ActionError("Private profile activity requires the read:user scope.");
 }
 
@@ -1183,7 +1308,9 @@ async function metadataMetrics(config, client, repositories, metrics, period) {
   }
 }
 async function collectActionCard(config, options) {
-  const profileActivity = config.scope === "profile" && config.show.some((key) => ["commits", "prs", "issues", "activity", "streaks"].includes(key));
+  const profileContributions = config.scope === "profile" && config.show.some((key) => ["commits", "prs", "issues", "activity", "streaks"].includes(key));
+  const profileMerged = config.scope === "profile" && config.show.includes("merged_prs");
+  const profileActivity = profileContributions || profileMerged;
   const calendarRequested = config.show.includes("activity") || config.show.includes("streaks");
   const owned = config.show.some((key) => key === "stars" || key === "languages");
   if (!options.includePrivate) {
@@ -1194,14 +1321,15 @@ async function collectActionCard(config, options) {
     return collectCard(config, { ...profileActivity ? { token: options.token, publicOnlyConfirmed: true } : {}, ...options.transport ? { transport: options.transport } : {}, ...options.now ? { now: options.now } : {} });
   }
   if (!options.token) throw new ActionError("Private collection requires an explicit credential.");
-  if (config.scope === "profile") await verifyProfileCredential(config.username, options.token, true, owned, profileActivity, options.transport);
+  if (config.scope === "profile") await verifyProfileCredential(config.username, options.token, true, owned, profileActivity, options.transport, profileMerged);
   const clock = options.now ?? (() => /* @__PURE__ */ new Date());
   const period = createActivityPeriod(clock());
   const client = createClient({ username: config.username, token: options.token, ...options.transport ? { transport: options.transport } : {} });
   const metrics = emptyMetrics();
   const repositories = [];
+  if (config.show.includes("merged_prs")) metrics.merged_prs = measuredMetric(await collectMergedPullRequests(config, period, { username: config.username, token: options.token, includePrivate: true, ...options.transport ? { transport: options.transport } : {} }), { source: config.scope === "profile" ? "graphql" : "rest", observedAt: period.to });
   if (config.scope === "profile") {
-    if (profileActivity) {
+    if (profileContributions) {
       const fields = calendarRequested ? "contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }" : "";
       const query = `query PersonalProfile($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { startedAt endedAt totalCommitContributions totalPullRequestContributions totalIssueContributions ${fields} } } }`;
       const value = profileCollection((await client.request(`${API_ORIGIN}/graphql`, { query, variables: { login: config.username, from: period.from, to: period.to } })).value, period);
@@ -1250,6 +1378,7 @@ async function collectActionCard(config, options) {
     publicProfile: profileActivity,
     privateProfile: profileActivity,
     privateOwnedRepositories: config.scope === "profile" && owned,
+    privateMergedPullRequests: profileMerged,
     verifiedRepositories: config.scope === "repositories" ? config.effectiveRepositories : []
   } });
   const snapshot = createDataSnapshot(config, policy, clock(), metrics);
@@ -1265,7 +1394,7 @@ function formatCount(value) {
 function escapeSvg(value) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character] ?? character);
 }
-var labels = { stars: "Stars", commits: "Commits", prs: "Pull requests", issues: "Issues" };
+var labels = { stars: "Stars", commits: "Commits", prs: "Pull requests", merged_prs: "Merged PRs", issues: "Issues" };
 function isOverview(value) {
   return Object.hasOwn(labels, value);
 }
@@ -1283,12 +1412,13 @@ function renderOverview(config, snapshot, options = {}) {
   const { bg, text, accent, border } = config.colors;
   const scope = config.scope === "profile" ? "GitHub profile" : "Selected repositories";
   const displayed = config.show.filter(isOverview);
-  const allComplete = displayed.every((key) => snapshot.metrics[key].status === "complete");
+  const resultFor = (key) => snapshot.metrics[key] ?? unavailableMetric(["not-requested"]);
+  const allComplete = displayed.every((key) => resultFor(key).status === "complete");
   const notes = [options.demo ? "Sample data" : null, snapshot.visibility === "private-authorized" ? "Private data enabled" : null, !allComplete ? "Incomplete data" : null].filter(Boolean).join(" \xB7 ");
   const description = `${scope}. Last 365 days in UTC; today is partial. ${displayed.map((key) => {
-    const result = snapshot.metrics[key];
+    const result = resultFor(key);
     return `${labels[key]}: ${result.status === "unavailable" ? "unavailable" : `${result.value}${result.status === "partial" ? " (partial sample)" : ""}`}`;
-  }).join(". ")}. ${notes}`;
+  }).join(". ")}. ${notes}${displayed.includes("merged_prs") ? ". Merged PRs are authored by the user and counted by merge date, across all target branches. Only visible PR records are included; anonymous private contribution counts are not added." : ""}`;
   const nodes = [];
   const line = (x, y, value, size = 12, color = text, weight = 400) => {
     nodes.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="#${color}">${escapeSvg(value)}</text>`);
@@ -1301,17 +1431,17 @@ function renderOverview(config, snapshot, options = {}) {
   line(24, 109, "Last 365 days \xB7 UTC");
   const column = 536 / displayed.length;
   displayed.forEach((key, index) => {
-    const result = snapshot.metrics[key];
+    const result = resultFor(key);
     const x = 24 + index * column;
     const value = result.status === "unavailable" ? "\u2014" : formatCount(result.value);
     const size = Math.min(29, Math.floor((column - 12) / Math.max([...value].length, 1) / 0.65));
     line(x, 153, value, Math.max(8, size), text, 600);
     line(x, 175, labels[key], 12, text, 600);
-    line(x, 192, result.status === "partial" ? "Partial sample" : result.status === "unavailable" ? "Unavailable" : key === "stars" ? "Current" : key === "commits" && config.scope === "repositories" ? "Default branch" : "Last 365 days", 10);
+    line(x, 192, result.status === "partial" ? "Partial sample" : result.status === "unavailable" ? "Unavailable" : key === "stars" ? "Current" : key === "merged_prs" ? "By merge date" : key === "commits" && config.scope === "repositories" ? "Default branch" : "Last 365 days", 10);
   });
   nodes.push(`<path d="M24 204H556" stroke="#${border}"/>`);
   const observed = displayed.flatMap((key) => {
-    const source = snapshot.metrics[key].provenance;
+    const source = resultFor(key).provenance;
     return source ? [source.observedAt] : [];
   }).sort();
   const updated = observed[0];

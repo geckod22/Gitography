@@ -33,4 +33,6 @@ The local `.env` file is not uploaded or read by GitHub. Secret names are workfl
 
 ## Validation coverage
 
+The public repository baseline, optional public profile and optional private selected-repository cases include `merged_prs`. The existing private profile case remains activity-only and uses its read:user credential; it does not verify private profile merged PR access. That additional path requires same-user profile-reading plus repo access and separate live verification. Fixture tests cover its authorization and collection failures without requiring a private token.
+
 The manual workflow verifies requested generation cases, output/visibility labels, expected rejections, and byte-identical baseline preservation. Disabled cases are not verified coverage. Inspect the summary and generated SVG artifacts for each run; local tests alone do not prove runner permissions or live API availability. Private owned-metadata and nonempty private PR/issue coverage limitations are documented in [the credential guide](CREDENTIAL_VERIFICATION.md#validation-coverage-and-limits).

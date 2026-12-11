@@ -1,5 +1,6 @@
 import type { NormalizedConfig } from './config.ts';
-import { createActivityPeriod, createDataSnapshot, unavailableMetric } from './results.ts';
+import { createActivityPeriod, createDataSnapshot, unavailableMetric, measuredMetric } from './results.ts';
+import { collectMergedPullRequests } from './merged-prs.ts';
 import type { CollectedMetrics, DataSnapshot } from './results.ts';
 import { collectPublicOverview, demoOverview } from './overview-data.ts';
 import { collectProfileOverview } from './profile-overview.ts';
@@ -25,12 +26,13 @@ export async function collectCard(config: NormalizedConfig, options: CardCollect
     prs: unavailableMetric(['not-requested']), issues: unavailableMetric(['not-requested']),
     languages: unavailableMetric(['not-requested']), activity: unavailableMetric(['not-requested']),
   };
-  const overview = config.show.filter(key => key !== 'languages' && key !== 'activity' && key !== 'streaks');
+  const overview = config.show.filter(key => key !== 'languages' && key !== 'activity' && key !== 'streaks' && key !== 'merged_prs');
   const activity = config.show.includes('activity') || config.show.includes('streaks');
-  if (!options.demo && config.scope === 'profile' && (overview.some(key => key !== 'stars') || activity) && (!options.token || options.publicOnlyConfirmed !== true)) {
+  if (!options.demo && config.scope === 'profile' && (overview.some(key => key !== 'stars') || activity || config.show.includes('merged_prs')) && (!options.token || options.publicOnlyConfirmed !== true)) {
     throw new Error('Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.');
   }
   let repositoryCalendar: DataSnapshot | undefined;
+  if (config.show.includes('merged_prs')) metrics.merged_prs = measuredMetric(options.demo ? 27 : await collectMergedPullRequests(config, period, { username: config.username, includePrivate: false, ...(config.scope === 'profile' && options.token ? { token: options.token } : {}), ...(options.transport ? { transport: options.transport } : {}) }), { source: config.scope === 'profile' ? 'graphql' : 'rest', observedAt: period.to });
   if (overview.length) {
     const sectionConfig = { ...config, show: overview };
     const snapshot = options.demo ? demoOverview(sectionConfig, started)

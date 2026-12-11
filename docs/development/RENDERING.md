@@ -4,6 +4,8 @@ The renderers in src/core/ produce self-contained SVGs. renderCard groups consec
 
 ## Layout
 
+The optional `merged_prs` overview counter is labeled **Merged PRs** with **By merge date** beneath it. It follows existing counter grouping/order and supports five counters in a single 580 × 276 overview. It does not change default sections or activity rendering. Its accessible description explains authorship, merge-date boundaries and visible-record coverage. Missing `merged_prs` in an older snapshot renders unavailable. Up to eight distinct section IDs are configurable; the three independent panels still limit an interleaved composition to seven rendered panels and the existing 2302-pixel maximum with world language layouts.
+
 Panels have a fixed width of 580 pixels and vertical gaps of 12 pixels. Overview panels are 276 pixels tall; calendars are 350 pixels. Language height depends on layout and displayed entries, up to 500 pixels. The largest seven-section composition is 580 by 2302 pixels; Streaks panels are 276 pixels tall. A single section retains standalone output. Narrow embedding scales the SVG rather than reflowing its contents.
 
 The outer SVG combines panel descriptions. Nested title/description identifiers are rewritten to remain unique. Titles can be visually shortened while accessible metadata preserves their full text. Numeric formatting uses a shared fixed-locale formatter.

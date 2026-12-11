@@ -12,6 +12,8 @@ Activity definitions are `github-profile-contributions` and `selected-repository
 
 The envelope checks scope/policy consistency and preserves isolated personal caching for authorized private data. It does not produce cache keys, re-verify credential evidence, or implement cache storage.
 
+`metrics.merged_prs` is an optional `MetricResult<number>` for backward compatibility with existing schema-version-1 snapshots. Collectors set it only when requested; a missing value renders as unavailable and prevents a requested metric from being marked complete. It stores only an aggregate and provenance, not PR IDs, repository names or raw timestamps. Its observation source is GraphQL for profile scope or REST for repository scope. The shared interval is applied to merge dates, independently of the PR opening counter and calendar.
+
 ## Period and observation timestamps
 
 `createActivityPeriod` uses an injected Date rather than reading the clock internally. The period contains 365 UTC dates: today and the previous 364 dates. `from` is midnight UTC on the first date, `to` is the collection instant, and `todayPartial` is true. Leap days and year transitions do not change the number of dates.

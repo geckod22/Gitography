@@ -111,6 +111,18 @@ test('the bundled CLI generates static and animated Planetary and Ribbons cards'
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
+test('the bundled CLI generates a five-counter overview with optional merged PRs', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'gitography-merged-cli-'));
+  try {
+    const output = join(directory, 'card.svg');
+    execFileSync(process.execPath, [cli, '--demo', '--username=example', '--show=stars,commits,prs,merged_prs,issues', `--output=${output}`]);
+    const svg = readFileSync(output, 'utf8');
+    assert.match(svg, /width="580" height="276"/);
+    assert.match(svg, /Merged PRs: 27/);
+    assert.match(svg, /By merge date/);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test('the Action bundle rejects execution without runner context', () => {
   const result = spawnSync(process.execPath, [action], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'false' } });
   assert.equal(result.status, 1);

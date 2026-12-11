@@ -2,6 +2,14 @@
 
 Public card collectors live in `src/core/` and use `github-client.ts`, `public-repositories.ts`, and `repository-activity.ts` there. They use Web APIs without Node adapter imports. Existing `src/node/` collector paths re-export the shared implementations for compatibility. The CLI and Action reuse these collectors; visibility authorization remains adapter-specific.
 
+## Merged pull requests
+
+`merged-prs.ts` is requested separately by `card-data.ts` only when `merged_prs` is visible, using the same collection-start cutoff as all other period metrics. Profile scope pages `User.pullRequests(states: MERGED, orderBy: UPDATED_AT DESC)` with a verified public-only or authorized private credential. It validates user/author/repository identities, visibility, PR numbers/node IDs, timestamps, totalCount, cursors and ordering. GraphQL errors and changing totals are rejected. Private profile access requires same-user classic `read:user` (or `user`) and `repo`; it counts credential-visible PR records across repository owners, not anonymous contribution counts or guaranteed complete private history.
+
+Repository scope validates each effective repository and pages REST closed pulls, sorted by update time descending, with `merged_at` filtered to the common interval. It verifies base-repository identity/visibility and PR URLs, and skips other authors and unmerged closures. Public calls carry no credentials. Private selected-repository calls use the explicitly authorized token and must succeed on metadata and pulls endpoints. No Search endpoint or index is used.
+
+Default limits are ten pages of up to 100 records per profile or selected repository. An update older than the interval establishes a safe stop because a merge cannot occur after its update; otherwise pagination must end completely. Page caps, duplicate identities, invalid chronology, missing fields, denied access or unsafe cursors/links reject generation rather than fabricate an exact total. No raw records enter the snapshot. The calendar remains commits + opened PRs + opened issues in repository scope, and GitHub's contribution calendar in profile scope. Existing collectors make no new calls when the optional counter is absent.
+
 ## Historical profile summaries
 
 `profile-history.ts` handles explicit `streak_period=all-time` requests. It looks up the requested user's identity, account creation date, and contribution years, then requests every calendar year from the earliest relevant year through the annual snapshot cutoff. It does not skip years missing from the list. Supported history starts in 2005 or later and is bounded to fewer than 100 years; exceeding bounds fails rather than truncating records.

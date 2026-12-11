@@ -18,6 +18,18 @@ These examples use **fictional sample data**. They illustrate the available card
   <img alt="Sample Gitography overview matching the reader's theme" src="profile-light.svg" width="580">
 </picture>
 
+## Merged pull requests
+
+Add `merged_prs` to `show` for the optional **Merged PRs** counter. These fictional cards show PRs opened/contributed separately from authored PRs merged in the last 365 UTC dates. A PR can be merged during the period even if it was opened earlier. The **By merge date** label explains the distinction; no merge percentage is inferred.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="merged-prs-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="merged-prs-light.svg">
+  <img alt="Sample Gitography overview including a Merged PRs counter measured by merge date" src="merged-prs-light.svg" width="580">
+</picture>
+
+See [metric meaning](../docs/usage/CARDS.md#merged-pull-requests) and [token requirements](../docs/usage/CREDENTIALS.md#merged-pr-credentials).
+
 ## Repository languages
 
 These cards show fictional repository byte distributions, not personal authorship or time spent. Forks are excluded.

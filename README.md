@@ -46,6 +46,7 @@ The example below shows public profile statistics. To include private statistics
 |---|---|---|---|
 | Public profile statistics | profile | Classic PAT with no scopes | false (default) |
 | Public and authorized private profile activity counts; no private repository names or details | profile | Classic PAT with read:user | true |
+| Authored merged PRs including accessible private records | profile | Same-user classic PAT with read:user and repo | true |
 | Statistics for selected public repositories | repositories | No PAT needed | false |
 | Statistics for selected public/private repositories, aggregated without private repository details | repositories | Fine-grained or other supported token authorized for the selection | true |
 
@@ -128,7 +129,7 @@ For a GitHub profile README, place the workflow and image in your `YOUR_USERNAME
 
 | Input | Example | Purpose |
 |---|---|---|
-| `show` | `stars,commits,prs,issues,languages,activity,streaks` | Select and order metrics and independent panels |
+| `show` | `stars,commits,prs,merged_prs,issues,languages,activity,streaks` | Select and order metrics and independent panels |
 | `streak_period` | `all-time` | Use accessible profile history for the streak summary while keeping the visualization annual |
 | `theme` | `github-light` | Choose `github-light` or `github-dark` |
 | `title` | `My GitHub activity` | Set a plain-text heading |
@@ -141,6 +142,8 @@ For a GitHub profile README, place the workflow and image in your `YOUR_USERNAME
 See the [Action input reference](docs/usage/ACTION.md), [shared configuration](docs/usage/ACTION.md), and [composition guide](docs/usage/CARDS.md) for defaults, limits, and other color options. Generate two files with different themes to use the theme-aware embedding shown in the [gallery](examples/README.md).
 
 Streaks have their own panel and date range. Use `show: activity,streaks` for an annual calendar or animation followed by a streak card, or `show: streaks` for a standalone card. Set `streak_period: all-time` in profile scope for historical streaks with an explicit **Profile history** heading; the Activity panel stays annual. See [streak options](docs/usage/CARDS.md#active-days-and-streaks).
+
+Add `merged_prs` to `show` for PRs authored by the user and merged during the last 365 UTC dates. The counter uses merge dates, while `prs` retains its existing opening/contribution semantics. Calendar and streak totals are unchanged. Public profile mode uses the existing no-scope token; private profile Merged PRs require explicit opt-in and a same-user classic token with `read:user` and `repo`. See [metric details](docs/usage/CARDS.md#merged-pull-requests) and [credentials](docs/usage/CREDENTIALS.md#merged-pr-credentials).
 
 ### Use selected repositories instead
 

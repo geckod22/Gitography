@@ -17,6 +17,7 @@ The token determines which information the Action can read. The scope selects ho
 | Statistics from selected public repositories | repositories | No PAT required; token: '' is allowed | false |
 | Statistics from selected public/private repositories | repositories | Fine-grained or other supported token authorized for those repositories | true |
 | Private profile stars/languages as well as activity | profile | Classic PAT with repo and read:user | true |
+| Authored merged PRs including accessible private records | profile | Same-user classic PAT with read:user and repo | true |
 
 **Private profile activity** means contribution counters and the profile calendar, not a breakdown by private repository. Use show: commits,prs,issues,activity with read:user. That token does not cover private stars/languages. For those additional sections, the broader repo permission on a classic token is required; repo alone is sufficient only when no profile activity is requested.
 
@@ -53,11 +54,19 @@ with:
   show: commits,prs,issues,activity
 ```
 
-That token alone does not authorize private stars or language data. Use the activity-only selection above unless you intentionally grant the additional repository permission.
+That token alone does not authorize private stars, language data or Merged PRs. Use the activity-only selection above unless you intentionally grant the additional repository permission. See [Merged PR credentials](#merged-pr-credentials) before adding that counter.
 
 Private-enabled images display Private data enabled. Publishing an SVG exposes its aggregate values to everyone who can view the file. Keep custom titles and filenames generic; do not put private repository names in them.
 
 Expired or revoked tokens, missing repository permissions, organization restrictions, and incomplete API responses cause generation to fail while preserving the previous image. See [troubleshooting](WORKFLOWS.md#troubleshooting).
+
+## Merged PR credentials
+
+`show: merged_prs` reads actual PR records, not anonymous profile contribution counts. Public profile mode uses the same classic no-scope token as public contribution cards. Public repository scope needs no PAT.
+
+For private profile Merged PRs, use a same-user classic token with **read:user and repo** and explicit `include_private: 'true'`. A read:user-only token is rejected when this counter is requested; the Action never silently substitutes public-only results. Coverage is limited to PR records the credential can access, including repositories owned by others, and does not imply access to every private contribution in the account's history. Organization policies and SSO can restrict visibility. Do not broaden an existing token unless you want this access; selected-repository scope is an alternative.
+
+For selected private repositories, use Metadata read and **Pull requests read**, with access to every effective selected repository. This metric alone does not require Contents or Issues read. No private names or PR details are written to the SVG. See [metric meaning](CARDS.md#merged-pull-requests).
 
 ## Selected private repositories
 

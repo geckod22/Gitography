@@ -60,7 +60,7 @@ inputs:
     description: Border override as six hexadecimal digits without a hash prefix. Blank uses the theme.
     required: false
   show:
-    description: Ordered comma-separated metrics or sections, chosen from stars, commits, prs, issues, languages, activity, streaks.
+    description: Ordered comma-separated metrics or sections, chosen from stars, commits, prs, merged_prs, issues, languages, activity, streaks.
     required: false
     default: stars,commits,prs,issues
   title:
