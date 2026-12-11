@@ -16,6 +16,7 @@ Demo cards use fictional values and visibly display Sample data. Statistics, lan
 
 ```sh
 node src/node/cli.ts --demo --username=example --show=stars,commits,prs,merged_prs,issues --output=.cache/merged-prs.svg
+node src/node/cli.ts --demo --username=example --show=stars,commits,prs,merged_prs,reviews,issues --output=.cache/reviews.svg
 node src/node/cli.ts --username=example --scope=repositories --repositories=example/app --show=merged_prs --output=.cache/merged-repository.svg
 node --env-file=.env src/node/cli.ts --username=example --show=merged_prs --public-token-only --output=.cache/merged-profile.svg
 ```

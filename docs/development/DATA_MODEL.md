@@ -14,6 +14,8 @@ The envelope checks scope/policy consistency and preserves isolated personal cac
 
 `metrics.merged_prs` is an optional `MetricResult<number>` for backward compatibility with existing schema-version-1 snapshots. Collectors set it only when requested; a missing value renders as unavailable and prevents a requested metric from being marked complete. It stores only an aggregate and provenance, not PR IDs, repository names or raw timestamps. Its observation source is GraphQL for profile scope or REST for repository scope. The shared interval is applied to merge dates, independently of the PR opening counter and calendar.
 
+`metrics.reviews` is also an optional `MetricResult<number>` in schema version 1. It is present only when requested, uses the common annual interval, and stores the number of unique PRs reviewed under the declared scope, with GraphQL (profile) or REST (repositories) provenance. Missing values are unavailable, never zero. No review text, PR/repository IDs, authors or raw dates enter snapshots. Review events are not inserted into the activity calendar.
+
 ## Period and observation timestamps
 
 `createActivityPeriod` uses an injected Date rather than reading the clock internally. The period contains 365 UTC dates: today and the previous 364 dates. `from` is midnight UTC on the first date, `to` is the collection instant, and `todayPartial` is true. Leap days and year transitions do not change the number of dates.

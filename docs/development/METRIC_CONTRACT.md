@@ -30,6 +30,14 @@ Profile scope counts authored PR records visible through the API across reposito
 
 Both sources descend by update time, validate `created <= merged <= updated`, and filter by merge time. Reaching an update older than the interval proves later records cannot contain eligible merges. Otherwise every page must be read within the documented bound. Caps, malformed identities/timestamps, missing coverage and denied endpoints reject generation, preserving the previous output. APIs are not an atomic snapshot; changes during pagination may require a rerun.
 
+## PRs reviewed
+
+`reviews` is an optional overview counter labeled **PRs reviewed**, counting each PR once in the common 365-date UTC interval. Profile scope uses `totalPullRequestReviewContributions` with explicit `from`/`to`, following GitHub review contribution eligibility and visibility. Repeated reviews on the same PR do not increase that contribution total. It uses existing public-only or same-user private profile authorization, without requiring PR-record access or adding anonymous restricted counts to the scalar.
+
+Repository scope counts each selected base repository/PR number once when any non-pending review by `username` has `submitted_at` within the inclusive interval. PR author, opening date, state and target branch do not filter eligibility. Submitted APPROVED, CHANGES_REQUESTED, COMMENTED and DISMISSED reviews qualify; standalone comments and pending reviews do not. Deleted authors cannot be attributed. Exclusions apply before collection, including forks as eligible selections.
+
+All PR pages and their review pages must complete. Creation/update dates do not establish review coverage. Duplicate identities, denied requests, malformed responses, pagination caps and request caps reject generation. Profiles and direct repository reviews have different eligibility sources and need not agree. Reviews do not modify `prs`, calendars or streaks; profile calendars already include their eligible contributions, while repository calendars continue to exclude reviews.
+
 ## Repository selection and exclusions
 
 Repository scope requires an explicit comma-separated `repositories` selection of at most 20 distinct `owner/name` entries. Exclusions must belong to that selection and leave at least one effective repository. The shared validator enforces these rules; see [CONFIGURATION.md](CONFIGURATION.md).

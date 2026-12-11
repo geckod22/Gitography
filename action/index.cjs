@@ -50,7 +50,7 @@ var CONFIG_SCHEMA = {
   text: { description: "Text override", default: null },
   accent: { description: "Accent override", default: null },
   border: { description: "Border override", default: null },
-  show: { description: "Visible sections in order", default: "stars,commits,prs,issues", values: ["stars", "commits", "prs", "merged_prs", "issues", "languages", "activity", "streaks"] },
+  show: { description: "Visible sections in order", default: "stars,commits,prs,issues", values: ["stars", "commits", "prs", "merged_prs", "reviews", "issues", "languages", "activity", "streaks"] },
   title: { description: "Plain-text custom heading", default: null, limit: 80 }
 };
 var SUPPORTED_LANGUAGES = ["C", "C++", "C#", "CSS", "Go", "HTML", "Java", "JavaScript", "Jupyter Notebook", "Kotlin", "Lua", "PHP", "Python", "Ruby", "Rust", "Scala", "Shell", "Swift", "TypeScript", "Vue"];
@@ -119,7 +119,7 @@ function normalizeConfiguration(input) {
       colors2[key] = color.toLowerCase();
     }
   }
-  const show = list("show", values.show ?? CONFIG_SCHEMA.show.default, 8, (item) => choice("show", item, CONFIG_SCHEMA.show.values)).map((item) => choice("show", item, CONFIG_SCHEMA.show.values));
+  const show = list("show", values.show ?? CONFIG_SCHEMA.show.default, CONFIG_SCHEMA.show.values.length, (item) => choice("show", item, CONFIG_SCHEMA.show.values)).map((item) => choice("show", item, CONFIG_SCHEMA.show.values));
   if (!show.length) fail("show", "Select at least one visible section.");
   if (streakPeriod === "all-time" && (scope !== "profile" || !show.includes("streaks"))) fail("streak_period", "All-time streaks require profile scope and streaks in show.");
   const title = values.title ?? (scope === "profile" ? "GitHub profile" : "Selected repositories");
@@ -154,7 +154,7 @@ function collectionAccessPolicy(config, context) {
     throw new AccessPolicyError("Invalid collection access context.");
   }
   const evidence = context.evidence;
-  const profileActivity = config.scope === "profile" && config.show.some((section) => ["commits", "prs", "merged_prs", "issues", "activity", "streaks"].includes(section));
+  const profileActivity = config.scope === "profile" && config.show.some((section) => ["commits", "prs", "merged_prs", "reviews", "issues", "activity", "streaks"].includes(section));
   if (!context.includePrivate) {
     if (evidence && !evidence.publicOnly) throw new AccessPolicyError("Public collection requires a credential verified to have no private access.");
     if (profileActivity && !evidence?.publicProfile) throw new AccessPolicyError("Public profile activity access has not been verified.");
@@ -862,6 +862,68 @@ async function collectMergedPullRequests(config, period, options) {
   return total;
 }
 
+// src/core/reviewed-prs.ts
+async function collectRepositoryReviews(config, period, options) {
+  const from = Date.parse(period.from), to = Date.parse(period.to);
+  if (config.scope !== "repositories" || options.username !== config.username || typeof options.includePrivate !== "boolean" || options.includePrivate && !options.token || !Number.isFinite(from) || !Number.isFinite(to) || from > to) throw new Error("Invalid review collection context.");
+  const { token, ...clientOptions } = options;
+  const client = createClient({ ...clientOptions, ...options.includePrivate && token ? { token } : {} });
+  const maxPages = options.maxPages ?? 10;
+  let requests = 0;
+  const request = async (url) => {
+    if (++requests > 1e3) throw new Error("Review request cap reached; complete totals are unavailable.");
+    return client.request(url);
+  };
+  async function* pages(initial, numericPath) {
+    let next = initial.href;
+    let page = 0;
+    while (next) {
+      if (++page > maxPages) throw new Error("Review page cap reached; complete totals are unavailable.");
+      const link = new URL(next);
+      if (link.origin !== API_ORIGIN || link.username || link.password || link.hash || link.pathname !== initial.pathname && !numericPath.test(link.pathname) || link.searchParams.getAll("page").length !== 1 || link.searchParams.get("page") !== String(page)) throw new Error("Unsafe review pagination.");
+      const url = new URL(initial);
+      url.searchParams.set("page", String(page));
+      const result = await request(url.href);
+      if (!Array.isArray(result.value) || result.value.length > 100 || result.next && !result.value.length) throw new Error("Invalid review collection page.");
+      yield result.value;
+      next = result.next;
+    }
+  }
+  let total = 0;
+  const ids = /* @__PURE__ */ new Set();
+  for (const name of config.effectiveRepositories) {
+    const root = `${API_ORIGIN}/repos/${name}`;
+    const metadata = object((await request(root)).value);
+    if (typeof metadata.full_name !== "string" || metadata.full_name.toLowerCase() !== name || typeof metadata.private !== "boolean" || metadata.private && !options.includePrivate) throw new Error("Review repository identity or visibility mismatch.");
+    if (metadata.private && config.title.toLowerCase().includes(name)) throw new Error("Custom titles must not contain private repository identities.");
+    const pulls = /* @__PURE__ */ new Set();
+    const initial = new URL(`${root}/pulls?state=all&sort=created&direction=desc&per_page=100&page=1`);
+    for await (const items of pages(initial, /^\/repositories\/\d+\/pulls$/)) for (const raw of items) {
+      const item = object(raw), base = object(object(item.base).repo);
+      const number = count(item.number);
+      if (number < 1 || !["open", "closed"].includes(String(item.state)) || typeof item.url !== "string" || item.url.toLowerCase() !== `${root}/pulls/${number}` || typeof base.full_name !== "string" || base.full_name.toLowerCase() !== name || base.private !== metadata.private || pulls.has(number)) throw new Error("Invalid or duplicate reviewed PR identity.");
+      pulls.add(number);
+      let reviewed = false;
+      const reviews = new URL(`${root}/pulls/${number}/reviews?per_page=100&page=1`);
+      const numericPath = new RegExp(`^/repositories/\\d+/pulls/${number}/reviews$`);
+      for await (const records of pages(reviews, numericPath)) for (const record of records) {
+        const review = object(record);
+        const id = count(review.id);
+        if (id < 1 || ids.has(id) || typeof review.pull_request_url !== "string" || review.pull_request_url.toLowerCase() !== `${root}/pulls/${number}` || !["PENDING", "APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED"].includes(String(review.state))) throw new Error("Invalid or duplicate review identity.");
+        ids.add(id);
+        const author = review.user === null ? null : object(review.user).login;
+        if (author !== null && (typeof author !== "string" || !author)) throw new Error("Invalid review author.");
+        if (review.state === "PENDING") continue;
+        if (typeof review.submitted_at !== "string" || !Number.isFinite(Date.parse(review.submitted_at))) throw new Error("Invalid review submission date.");
+        const submitted = Date.parse(review.submitted_at);
+        if (typeof author === "string" && author.toLowerCase() === config.username && submitted >= from && submitted <= to) reviewed = true;
+      }
+      if (reviewed) total = countValue(total + 1);
+    }
+  }
+  return total;
+}
+
 // src/core/public-repositories.ts
 async function publicRepositories(config, client) {
   const repositories = [];
@@ -910,6 +972,7 @@ function demoOverview(config, now) {
     prs: measuredMetric(38, provenance),
     issues: measuredMetric(16, provenance),
     ...config.show.includes("merged_prs") ? { merged_prs: measuredMetric(27, provenance) } : {},
+    ...config.show.includes("reviews") ? { reviews: measuredMetric(24, provenance) } : {},
     languages: unavailableMetric(["not-requested"]),
     activity: unavailableMetric(["not-requested"])
   };
@@ -956,14 +1019,15 @@ async function collectPublicOverview(config, options = {}) {
 }
 
 // src/core/profile-overview.ts
-var QUERY2 = `query PublicOverview($login: String!, $from: DateTime!, $to: DateTime!) {
+var QUERY2 = `query PublicOverview($login: String!, $from: DateTime!, $to: DateTime!, $reviews: Boolean!) {
  user(login: $login) { contributionsCollection(from: $from, to: $to) {
   startedAt endedAt totalCommitContributions totalIssueContributions totalPullRequestContributions
+  totalPullRequestReviewContributions @include(if: $reviews)
  } }
 }`;
 async function collectProfileOverview(config, options) {
   if (config.scope !== "profile") throw new Error("Profile collection requires profile scope.");
-  const needsActivity = config.show.some((key) => ["commits", "prs", "issues"].includes(key));
+  const needsActivity = config.show.some((key) => ["commits", "prs", "reviews", "issues"].includes(key));
   if (needsActivity && (!options.publicOnlyConfirmed || !options.token)) throw new Error("Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.");
   const clock = options.now ?? (() => /* @__PURE__ */ new Date());
   const started = clock();
@@ -973,9 +1037,9 @@ async function collectProfileOverview(config, options) {
     if (typeof value !== "number") throw new Error("Invalid profile count.");
     return countValue(value);
   };
-  const counts = { commits: 0, prs: 0, issues: 0 };
+  const counts = { commits: 0, prs: 0, reviews: 0, issues: 0 };
   if (needsActivity) {
-    const result = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY2, variables: { login: config.username, from: period.from, to: period.to } });
+    const result = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY2, variables: { login: config.username, from: period.from, to: period.to, reviews: config.show.includes("reviews") } });
     const envelope = object(result.value);
     if ("errors" in envelope) throw new Error("Profile query failed; partial data was rejected.");
     const data = object(envelope.data);
@@ -987,6 +1051,7 @@ async function collectProfileOverview(config, options) {
     counts.commits = number(contributions.totalCommitContributions);
     counts.prs = number(contributions.totalPullRequestContributions);
     counts.issues = number(contributions.totalIssueContributions);
+    if (config.show.includes("reviews")) counts.reviews = number(contributions.totalPullRequestReviewContributions);
   }
   let stars = 0;
   if (config.show.includes("stars")) for (const repo2 of await publicRepositories(config, client)) {
@@ -1006,7 +1071,8 @@ async function collectProfileOverview(config, options) {
     prs: config.show.includes("prs") ? measuredMetric(counts.prs, { source: "graphql", observedAt: started.toISOString() }) : unavailableMetric(["not-requested"]),
     issues: config.show.includes("issues") ? measuredMetric(counts.issues, { source: "graphql", observedAt: started.toISOString() }) : unavailableMetric(["not-requested"]),
     languages: unavailableMetric(["not-requested"]),
-    activity: unavailableMetric(["not-requested"])
+    activity: unavailableMetric(["not-requested"]),
+    ...config.show.includes("reviews") ? { reviews: measuredMetric(counts.reviews, { source: "graphql", observedAt: started.toISOString() }) } : {}
   }, period);
   return snapshot;
 }
@@ -1191,12 +1257,13 @@ async function collectCard(config, options = {}) {
     languages: unavailableMetric(["not-requested"]),
     activity: unavailableMetric(["not-requested"])
   };
-  const overview = config.show.filter((key) => key !== "languages" && key !== "activity" && key !== "streaks" && key !== "merged_prs");
+  const overview = config.show.filter((key) => key !== "languages" && key !== "activity" && key !== "streaks" && key !== "merged_prs").filter((key) => key !== "reviews" || config.scope === "profile");
   const activity = config.show.includes("activity") || config.show.includes("streaks");
   if (!options.demo && config.scope === "profile" && (overview.some((key) => key !== "stars") || activity || config.show.includes("merged_prs")) && (!options.token || options.publicOnlyConfirmed !== true)) {
     throw new Error("Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.");
   }
   let repositoryCalendar;
+  if (config.scope === "repositories" && config.show.includes("reviews")) metrics.reviews = measuredMetric(options.demo ? 24 : await collectRepositoryReviews(config, period, { username: config.username, includePrivate: false, ...options.transport ? { transport: options.transport } : {} }), { source: "rest", observedAt: period.to });
   if (config.show.includes("merged_prs")) metrics.merged_prs = measuredMetric(options.demo ? 27 : await collectMergedPullRequests(config, period, { username: config.username, includePrivate: false, ...config.scope === "profile" && options.token ? { token: options.token } : {}, ...options.transport ? { transport: options.transport } : {} }), { source: config.scope === "profile" ? "graphql" : "rest", observedAt: period.to });
   if (overview.length) {
     const sectionConfig = { ...config, show: overview };
@@ -1205,7 +1272,7 @@ async function collectCard(config, options = {}) {
       token: options.token,
       publicOnlyConfirmed: options.publicOnlyConfirmed === true
     }) : await collectPublicOverview(sectionConfig, { ...shared, includeCalendar: activity });
-    for (const key of overview) metrics[key] = snapshot2.metrics[key];
+    for (const key of overview) metrics[key] = snapshot2.metrics[key] ?? unavailableMetric(["not-requested"]);
     if (!options.demo && config.scope === "repositories" && activity) repositoryCalendar = snapshot2;
   }
   if (config.show.includes("languages")) {
@@ -1308,7 +1375,7 @@ async function metadataMetrics(config, client, repositories, metrics, period) {
   }
 }
 async function collectActionCard(config, options) {
-  const profileContributions = config.scope === "profile" && config.show.some((key) => ["commits", "prs", "issues", "activity", "streaks"].includes(key));
+  const profileContributions = config.scope === "profile" && config.show.some((key) => ["commits", "prs", "reviews", "issues", "activity", "streaks"].includes(key));
   const profileMerged = config.scope === "profile" && config.show.includes("merged_prs");
   const profileActivity = profileContributions || profileMerged;
   const calendarRequested = config.show.includes("activity") || config.show.includes("streaks");
@@ -1327,16 +1394,18 @@ async function collectActionCard(config, options) {
   const client = createClient({ username: config.username, token: options.token, ...options.transport ? { transport: options.transport } : {} });
   const metrics = emptyMetrics();
   const repositories = [];
+  if (config.scope === "repositories" && config.show.includes("reviews")) metrics.reviews = measuredMetric(await collectRepositoryReviews(config, period, { username: config.username, token: options.token, includePrivate: true, ...options.transport ? { transport: options.transport } : {} }), { source: "rest", observedAt: period.to });
   if (config.show.includes("merged_prs")) metrics.merged_prs = measuredMetric(await collectMergedPullRequests(config, period, { username: config.username, token: options.token, includePrivate: true, ...options.transport ? { transport: options.transport } : {} }), { source: config.scope === "profile" ? "graphql" : "rest", observedAt: period.to });
   if (config.scope === "profile") {
     if (profileContributions) {
-      const fields = calendarRequested ? "contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }" : "";
+      const fields = `${calendarRequested ? "contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }" : ""} ${config.show.includes("reviews") ? "totalPullRequestReviewContributions" : ""}`;
       const query = `query PersonalProfile($login: String!, $from: DateTime!, $to: DateTime!) { user(login: $login) { contributionsCollection(from: $from, to: $to) { startedAt endedAt totalCommitContributions totalPullRequestContributions totalIssueContributions ${fields} } } }`;
       const value = profileCollection((await client.request(`${API_ORIGIN}/graphql`, { query, variables: { login: config.username, from: period.from, to: period.to } })).value, period);
       const provenance = { source: "graphql", observedAt: period.to };
       if (config.show.includes("commits")) metrics.commits = measuredMetric(count(value.totalCommitContributions), provenance);
       if (config.show.includes("prs")) metrics.prs = measuredMetric(count(value.totalPullRequestContributions), provenance);
       if (config.show.includes("issues")) metrics.issues = measuredMetric(count(value.totalIssueContributions), provenance);
+      if (config.show.includes("reviews")) metrics.reviews = measuredMetric(count(value.totalPullRequestReviewContributions), provenance);
       if (calendarRequested) metrics.activity = measuredMetric(profileCalendar(value, period), provenance);
     }
     if (owned) repositories.push(...await ownedRepositories(client, config.username));
@@ -1394,7 +1463,7 @@ function formatCount(value) {
 function escapeSvg(value) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[character] ?? character);
 }
-var labels = { stars: "Stars", commits: "Commits", prs: "Pull requests", merged_prs: "Merged PRs", issues: "Issues" };
+var labels = { stars: "Stars", commits: "Commits", prs: "Pull requests", merged_prs: "Merged PRs", reviews: "PRs reviewed", issues: "Issues" };
 function isOverview(value) {
   return Object.hasOwn(labels, value);
 }
@@ -1419,6 +1488,7 @@ function renderOverview(config, snapshot, options = {}) {
     const result = resultFor(key);
     return `${labels[key]}: ${result.status === "unavailable" ? "unavailable" : `${result.value}${result.status === "partial" ? " (partial sample)" : ""}`}`;
   }).join(". ")}. ${notes}${displayed.includes("merged_prs") ? ". Merged PRs are authored by the user and counted by merge date, across all target branches. Only visible PR records are included; anonymous private contribution counts are not added." : ""}`;
+  const reviewDescription = displayed.includes("reviews") ? " PRs reviewed counts each PR once in the period, regardless of repeated reviews. Profile scope follows GitHub review contribution eligibility; repository scope uses submitted review dates, excluding pending reviews and standalone comments." : "";
   const nodes = [];
   const line = (x, y, value, size = 12, color = text, weight = 400) => {
     nodes.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="#${color}">${escapeSvg(value)}</text>`);
@@ -1437,7 +1507,7 @@ function renderOverview(config, snapshot, options = {}) {
     const size = Math.min(29, Math.floor((column - 12) / Math.max([...value].length, 1) / 0.65));
     line(x, 153, value, Math.max(8, size), text, 600);
     line(x, 175, labels[key], 12, text, 600);
-    line(x, 192, result.status === "partial" ? "Partial sample" : result.status === "unavailable" ? "Unavailable" : key === "stars" ? "Current" : key === "merged_prs" ? "By merge date" : key === "commits" && config.scope === "repositories" ? "Default branch" : "Last 365 days", 10);
+    line(x, 192, result.status === "partial" ? "Partial sample" : result.status === "unavailable" ? "Unavailable" : key === "stars" ? "Current" : key === "merged_prs" ? "By merge date" : key === "reviews" ? "Unique PRs" : key === "commits" && config.scope === "repositories" ? "Default branch" : "Last 365 days", 10);
   });
   nodes.push(`<path d="M24 204H556" stroke="#${border}"/>`);
   const observed = displayed.flatMap((key) => {
@@ -1448,7 +1518,7 @@ function renderOverview(config, snapshot, options = {}) {
   line(24, 223, updated ? `Oldest data: ${updated.slice(0, 10)} \xB7 ${updated.slice(11, 16)} UTC` : "No data available", 10);
   line(24, 242, "Today is partial", 10);
   line(24, 260, notes || "Gitography", 10, accent, 600);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(config.title)}</title><desc id="description">${escapeSvg(description)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(config.title)}</title><desc id="description">${escapeSvg(description + reviewDescription)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join("")}</g></svg>`;
 }
 
 // src/core/render-language-motion.ts

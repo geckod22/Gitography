@@ -55,6 +55,27 @@ In repository scope, only the effective repository selection is counted. `exclud
 
 The option is off by default, does not alter the calendar or streaks, and triggers additional requests only when selected. Incomplete pagination, denied access or malformed data fail generation and preserve the previous image. See [examples](../../examples/README.md#merged-pull-requests).
 
+## PRs reviewed
+
+Add `reviews` to `show` for **PRs reviewed**, with a **Unique PRs** label:
+
+```yaml
+with:
+  username: YOUR_USERNAME
+  token: ${{ secrets.GITOGRAPHY_PUBLIC_CLASSIC_TOKEN }}
+  show: stars,commits,prs,merged_prs,reviews,issues
+```
+
+Each PR counts once when reviewed by the requested user during the last 365 UTC dates, up to collection time. Multiple reviews of the same PR do not increase the count. This measures PRs reviewed, not review submissions or individual review comments. It is off by default.
+
+Profile scope follows GitHub's review contribution eligibility, using the same profile activity credential: a classic no-scope token for public data, or explicit private opt-in and a same-user classic token with **read:user** for authorized private profile aggregates. It does not enumerate private PR records or require `repo` solely for this counter. Profile contributions are subject to GitHub eligibility and visibility rules, not a promise to count every review action.
+
+Repository scope counts PRs in the effective selection with at least one submitted review by `username` in the period, regardless of PR author, opening date, target branch, or open/closed state. Pending reviews and standalone comments do not count; submitted reviews later dismissed still count. Public repositories need no PAT. Private selections require Metadata and Pull requests read access. Exclusions remove a repository from the count before collection.
+
+Repository review collection reads PR lists and their reviews, so large histories can require many requests. It has a limit of 10 pages of 100 PRs per repository, 10 pages of 100 reviews per PR, and 1,000 requests across this metric per invocation. Incomplete coverage or access errors fail generation and preserve the previous image; capped totals are never presented as complete. Profile mode uses an aggregate rather than enumerating those histories.
+
+The counter does not add events to calendars or streaks. GitHub's profile calendar can already include review contributions; the selected-repository calendar continues to count commits, opened PRs and opened issues only. See [credentials](CREDENTIALS.md#review-credentials) and [examples](../../examples/README.md#prs-reviewed).
+
 ## Languages and calendar
 
 ### Language layouts

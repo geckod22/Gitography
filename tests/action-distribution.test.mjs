@@ -60,7 +60,7 @@ for (const privateMode of [false, true]) {
         if (init.headers.get('authorization') !== 'Bearer ghp_fixture') throw new Error('Missing fixture credential.');
         const {variables}=JSON.parse(init.body);
         const days=Array.from({length:365},(_,i)=>({date:new Date(Date.parse(variables.from)+i*86400000).toISOString().slice(0,10),contributionCount:i===364?4:0}));
-        return new Response(JSON.stringify({data:{user:{contributionsCollection:{startedAt:variables.from,endedAt:variables.to,totalCommitContributions:4,totalPullRequestContributions:0,totalIssueContributions:0,contributionCalendar:{totalContributions:4,weeks:[{contributionDays:days}]}}}}}));
+        return new Response(JSON.stringify({data:{user:{contributionsCollection:{startedAt:variables.from,endedAt:variables.to,totalCommitContributions:4,totalPullRequestContributions:0,totalIssueContributions:0,totalPullRequestReviewContributions:3,contributionCalendar:{totalContributions:4,weeks:[{contributionDays:days}]}}}}}));
       }
       if(path.endsWith('/languages')) return new Response('{"TypeScript":100}');
       if(path.startsWith('/users/')) return new Response('[{"full_name":"example/app","owner":{"login":"example"},"private":false,"fork":false,"stargazers_count":2}]');
@@ -69,12 +69,13 @@ for (const privateMode of [false, true]) {
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('INPUT_')));
     Object.assign(env, { NODE_PATH: '', NODE_OPTIONS: '', GITHUB_ACTIONS: 'true', GITHUB_WORKSPACE: checkout, GITHUB_OUTPUT: channel,
       INPUT_USERNAME: 'example', INPUT_SCOPE: 'profile', INPUT_TOKEN: 'ghp_fixture', INPUT_INCLUDE_PRIVATE: String(privateMode),
-      INPUT_SHOW: privateMode ? 'commits,activity' : 'stars,commits,prs,issues,languages,activity', INPUT_OUTPUT: 'cards/card.svg',
+      INPUT_SHOW: privateMode ? 'commits,reviews,activity' : 'stars,commits,prs,reviews,issues,languages,activity', INPUT_OUTPUT: 'cards/card.svg',
     });
     const result = spawnSync(process.execPath, ['--import', pathToFileURL(mock).href, join(app, 'index.cjs')], { cwd: checkout, env, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const svg = await readFile(join(checkout, 'cards/card.svg'), 'utf8');
     assert.match(svg, /Activity calendar/);
+    assert.match(svg, /PRs reviewed: 3/);
     assert.equal(svg.includes('Private data enabled'), privateMode);
     assert.ok(!svg.includes('ghp_fixture'));
     assert.equal(await readFile(channel, 'utf8'), 'output_path=cards/card.svg\nchanged=true\n');

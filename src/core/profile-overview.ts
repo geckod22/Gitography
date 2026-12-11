@@ -5,9 +5,10 @@ import { createActivityPeriod, createDataSnapshot, countValue, measuredMetric, u
 import type { DataSnapshot } from './results.ts';
 import { API_ORIGIN, createClient, object } from './github-client.ts';
 
-const QUERY = `query PublicOverview($login: String!, $from: DateTime!, $to: DateTime!) {
+const QUERY = `query PublicOverview($login: String!, $from: DateTime!, $to: DateTime!, $reviews: Boolean!) {
  user(login: $login) { contributionsCollection(from: $from, to: $to) {
   startedAt endedAt totalCommitContributions totalIssueContributions totalPullRequestContributions
+  totalPullRequestReviewContributions @include(if: $reviews)
  } }
 }`;
 
@@ -17,7 +18,7 @@ export async function collectProfileOverview(config: NormalizedConfig, options: 
   token: string | undefined; publicOnlyConfirmed: boolean; transport?: typeof fetch; now?: () => Date;
 }): Promise<DataSnapshot> {
   if (config.scope !== 'profile') throw new Error('Profile collection requires profile scope.');
-  const needsActivity = config.show.some(key => ['commits', 'prs', 'issues'].includes(key));
+  const needsActivity = config.show.some(key => ['commits', 'prs', 'reviews', 'issues'].includes(key));
   if (needsActivity && (!options.publicOnlyConfirmed || !options.token)) throw new Error('Profile collection requires GITOGRAPHY_TOKEN and --public-token-only confirmation.');
   const clock = options.now ?? (() => new Date());
   const started = clock();
@@ -27,9 +28,9 @@ export async function collectProfileOverview(config: NormalizedConfig, options: 
     if (typeof value !== 'number') throw new Error('Invalid profile count.');
     return countValue(value);
   };
-  const counts = { commits: 0, prs: 0, issues: 0 };
+  const counts = { commits: 0, prs: 0, reviews: 0, issues: 0 };
   if (needsActivity) {
-    const result = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY, variables: { login: config.username, from: period.from, to: period.to } });
+    const result = await client.request(`${API_ORIGIN}/graphql`, { query: QUERY, variables: { login: config.username, from: period.from, to: period.to, reviews: config.show.includes('reviews') } });
     const envelope = object(result.value);
     if ('errors' in envelope) throw new Error('Profile query failed; partial data was rejected.');
     const data = object(envelope.data);
@@ -43,6 +44,7 @@ export async function collectProfileOverview(config: NormalizedConfig, options: 
     counts.commits = number(contributions.totalCommitContributions);
     counts.prs = number(contributions.totalPullRequestContributions);
     counts.issues = number(contributions.totalIssueContributions);
+    if (config.show.includes('reviews')) counts.reviews = number(contributions.totalPullRequestReviewContributions);
   }
   let stars = 0;
   if (config.show.includes('stars')) for (const repo of await publicRepositories(config, client)) {
@@ -58,6 +60,7 @@ export async function collectProfileOverview(config: NormalizedConfig, options: 
     prs: config.show.includes('prs') ? measuredMetric(counts.prs, { source: 'graphql', observedAt: started.toISOString() }) : unavailableMetric(['not-requested']),
     issues: config.show.includes('issues') ? measuredMetric(counts.issues, { source: 'graphql', observedAt: started.toISOString() }) : unavailableMetric(['not-requested']),
     languages: unavailableMetric(['not-requested']), activity: unavailableMetric(['not-requested']),
+    ...(config.show.includes('reviews') ? { reviews: measuredMetric(counts.reviews, { source: 'graphql', observedAt: started.toISOString() }) } : {}),
   }, period);
   return snapshot;
 }

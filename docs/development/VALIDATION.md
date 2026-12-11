@@ -33,6 +33,8 @@ The local `.env` file is not uploaded or read by GitHub. Secret names are workfl
 
 ## Validation coverage
 
+All generation cases in the manual workflow include `reviews`, including the private profile contribution path with its existing read:user credential. This is configured coverage, not evidence that a remote run has passed. Repository review collection reads all PRs/reviews under its documented caps and anonymous quotas; use a small public baseline repository. Local fixture tests cover repeated reviews, submission boundaries, old/open PRs, private endpoint permissions, unsafe pagination, caps, malformed/duplicate records, missing metrics and previous-file preservation. Private live review coverage must be verified separately.
+
 The public repository baseline, optional public profile and optional private selected-repository cases include `merged_prs`. The existing private profile case remains activity-only and uses its read:user credential; it does not verify private profile merged PR access. That additional path requires same-user profile-reading plus repo access and separate live verification. Fixture tests cover its authorization and collection failures without requiring a private token.
 
 The manual workflow verifies requested generation cases, output/visibility labels, expected rejections, and byte-identical baseline preservation. Disabled cases are not verified coverage. Inspect the summary and generated SVG artifacts for each run; local tests alone do not prove runner permissions or live API availability. Private owned-metadata and nonempty private PR/issue coverage limitations are documented in [the credential guide](CREDENTIAL_VERIFICATION.md#validation-coverage-and-limits).

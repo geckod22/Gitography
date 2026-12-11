@@ -60,6 +60,14 @@ Private-enabled images display Private data enabled. Publishing an SVG exposes i
 
 Expired or revoked tokens, missing repository permissions, organization restrictions, and incomplete API responses cause generation to fail while preserving the previous image. See [troubleshooting](WORKFLOWS.md#troubleshooting).
 
+## Review credentials
+
+`show: reviews` uses the existing profile contribution credential: a classic PAT with **no scopes** for public profile data, or a same-user classic PAT with **read:user** (or `user`) and `include_private: 'true'` for authorized private profile aggregates. Adding this counter alone does not require `repo`. Private stars, languages and Merged PRs retain their separate permission requirements.
+
+For selected public repositories no PAT is needed. Selected private repositories require Metadata and **Pull requests: Read** for both PR listings and review endpoints; Contents and Issues permissions are unnecessary for a reviews-only card. Every required endpoint must succeed. Fine-grained tokens work for authorized repository selections, not automatic profile aggregate verification.
+
+The SVG contains only the aggregate count and visibility notice. It does not reveal review text, private PR identities or repository names. See [PRs reviewed](CARDS.md#prs-reviewed) for eligibility and coverage limits.
+
 ## Merged PR credentials
 
 `show: merged_prs` reads actual PR records, not anonymous profile contribution counts. Public profile mode uses the same classic no-scope token as public contribution cards. Public repository scope needs no PAT.
