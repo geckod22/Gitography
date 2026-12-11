@@ -2,7 +2,7 @@
 
 Notable changes to Gitography are documented here. Entries focus on user-facing features, fixes, and workflow compatibility.
 
-## Unreleased
+## 1.1.0 — 2026-12-11
 
 ### Added
 
@@ -26,6 +26,10 @@ Notable changes to Gitography are documented here. Entries focus on user-facing 
 
 - Independent `show: streaks` cards for active days and current/longest streaks, with an explicit date range, available alone or composed with the annual Activity panel.
 - Optional `streak_period: all-time` for profile summaries across accessible contribution history, with validated yearly collection and an unchanged annual visualization.
+
+### Compatibility
+
+- Existing workflow inputs and defaults remain unchanged. New counters, layouts, animations, and historical streak summaries are opt-in.
 
 ## 1.0.0 — 2026-12-09
 
