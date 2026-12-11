@@ -38,7 +38,7 @@ export function collectionAccessPolicy(config: NormalizedConfig, context: Access
     throw new AccessPolicyError('Invalid collection access context.');
   }
   const evidence = context.evidence;
-  const profileActivity = config.scope === 'profile' && config.show.some(section => ['commits', 'prs', 'merged_prs', 'issues', 'activity', 'streaks'].includes(section));
+  const profileActivity = config.scope === 'profile' && config.show.some(section => ['commits', 'prs', 'merged_prs', 'reviews', 'issues', 'activity', 'streaks'].includes(section));
   if (!context.includePrivate) {
     // A personal token with private access is also unsafe for public-profile aggregates.
     if (evidence && !evidence.publicOnly) throw new AccessPolicyError('Public collection requires a credential verified to have no private access.');

@@ -1,6 +1,6 @@
 # Data and privacy notice
 
-Last updated: 2026-12-09
+Last updated: 2026-12-11
 
 This notice describes how the Gitography GitHub Action handles data. Gitography is maintained by Armando Liccardo ([geckod22](https://github.com/geckod22)).
 
@@ -17,6 +17,7 @@ The inputs you configure determine which data is requested:
 - Your chosen GitHub username, metric scope, repository selection, filters, and appearance settings.
 - Repository metadata, star counts, and language byte totals for requested statistics.
 - Profile contribution counts and daily calendar buckets, or selected-repository commits and opened pull requests/issues, to calculate activity for the requested username.
+- Authored merged PR records and submitted PR reviews when their optional counters are selected, to attribute activity and count eligible PRs within the requested period. Review text can be returned by GitHub but is not included in the generated image or snapshot.
 - Credential identity and permission information where needed to verify authorized access.
 
 Depending on the endpoint, GitHub responses may also contain repository identifiers, author information, commit details, and issue or pull request metadata. The Action processes the information needed to attribute, validate, and aggregate activity. It does not copy private repository names, commit messages, author emails, issue/PR titles, or raw API responses into the generated image.

@@ -129,7 +129,7 @@ For a GitHub profile README, place the workflow and image in your `YOUR_USERNAME
 
 | Input | Example | Purpose |
 |---|---|---|
-| `show` | `stars,commits,prs,merged_prs,issues,languages,activity,streaks` | Select and order metrics and independent panels |
+| `show` | `stars,commits,prs,merged_prs,reviews,issues,languages,activity,streaks` | Select and order metrics and independent panels |
 | `streak_period` | `all-time` | Use accessible profile history for the streak summary while keeping the visualization annual |
 | `theme` | `github-light` | Choose `github-light` or `github-dark` |
 | `title` | `My GitHub activity` | Set a plain-text heading |
@@ -144,6 +144,8 @@ See the [Action input reference](docs/usage/ACTION.md), [shared configuration](d
 Streaks have their own panel and date range. Use `show: activity,streaks` for an annual calendar or animation followed by a streak card, or `show: streaks` for a standalone card. Set `streak_period: all-time` in profile scope for historical streaks with an explicit **Profile history** heading; the Activity panel stays annual. See [streak options](docs/usage/CARDS.md#active-days-and-streaks).
 
 Add `merged_prs` to `show` for PRs authored by the user and merged during the last 365 UTC dates. The counter uses merge dates, while `prs` retains its existing opening/contribution semantics. Calendar and streak totals are unchanged. Public profile mode uses the existing no-scope token; private profile Merged PRs require explicit opt-in and a same-user classic token with `read:user` and `repo`. See [metric details](docs/usage/CARDS.md#merged-pull-requests) and [credentials](docs/usage/CREDENTIALS.md#merged-pr-credentials).
+
+Add `reviews` to `show` for **PRs reviewed**: each PR counts once during the last 365 UTC dates, even if reviewed multiple times. Profile mode follows GitHub's review contribution rules and uses the existing profile activity token; repository mode uses submitted review dates within the selected repositories. See [metric details and limits](docs/usage/CARDS.md#prs-reviewed), [credentials](docs/usage/CREDENTIALS.md#review-credentials), and a [visual example](examples/README.md#prs-reviewed).
 
 ### Use selected repositories instead
 

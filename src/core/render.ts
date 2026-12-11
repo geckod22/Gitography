@@ -8,7 +8,7 @@ export function formatCount(value: number): string { return countFormatter.forma
 export function escapeSvg(value: string): string {
   return value.replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[character] ?? character);
 }
-const labels = { stars: 'Stars', commits: 'Commits', prs: 'Pull requests', merged_prs: 'Merged PRs', issues: 'Issues' } as const;
+const labels = { stars: 'Stars', commits: 'Commits', prs: 'Pull requests', merged_prs: 'Merged PRs', reviews: 'PRs reviewed', issues: 'Issues' } as const;
 type OverviewMetric = keyof typeof labels;
 function isOverview(value: string): value is OverviewMetric { return Object.hasOwn(labels, value); }
 function shorten(value: string, max: number): string {
@@ -33,6 +33,7 @@ export function renderOverview(config: NormalizedConfig, snapshot: DataSnapshot,
     const result = resultFor(key);
     return `${labels[key]}: ${result.status === 'unavailable' ? 'unavailable' : `${result.value}${result.status === 'partial' ? ' (partial sample)' : ''}`}`;
   }).join('. ')}. ${notes}${displayed.includes('merged_prs') ? '. Merged PRs are authored by the user and counted by merge date, across all target branches. Only visible PR records are included; anonymous private contribution counts are not added.' : ''}`;
+  const reviewDescription = displayed.includes('reviews') ? ' PRs reviewed counts each PR once in the period, regardless of repeated reviews. Profile scope follows GitHub review contribution eligibility; repository scope uses submitted review dates, excluding pending reviews and standalone comments.' : '';
   const nodes: string[] = [];
   const line = (x: number, y: number, value: string, size = 12, color = text, weight = 400): void => {
     nodes.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="#${color}">${escapeSvg(value)}</text>`);
@@ -51,7 +52,7 @@ export function renderOverview(config: NormalizedConfig, snapshot: DataSnapshot,
     const size = Math.min(29, Math.floor((column - 12) / Math.max([...value].length, 1) / 0.65));
     line(x, 153, value, Math.max(8, size), text, 600);
     line(x, 175, labels[key], 12, text, 600);
-    line(x, 192, result.status === 'partial' ? 'Partial sample' : result.status === 'unavailable' ? 'Unavailable' : key === 'stars' ? 'Current' : key === 'merged_prs' ? 'By merge date' : key === 'commits' && config.scope === 'repositories' ? 'Default branch' : 'Last 365 days', 10);
+    line(x, 192, result.status === 'partial' ? 'Partial sample' : result.status === 'unavailable' ? 'Unavailable' : key === 'stars' ? 'Current' : key === 'merged_prs' ? 'By merge date' : key === 'reviews' ? 'Unique PRs' : key === 'commits' && config.scope === 'repositories' ? 'Default branch' : 'Last 365 days', 10);
   });
   nodes.push(`<path d="M24 204H556" stroke="#${border}"/>`);
   // Observation freshness is distinct from assembly time. Never label an older source fresh.
@@ -63,5 +64,5 @@ export function renderOverview(config: NormalizedConfig, snapshot: DataSnapshot,
   line(24, 223, updated ? `Oldest data: ${updated.slice(0, 10)} · ${updated.slice(11, 16)} UTC` : 'No data available', 10);
   line(24, 242, 'Today is partial', 10);
   line(24, 260, notes || 'Gitography', 10, accent, 600);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(config.title)}</title><desc id="description">${escapeSvg(description)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join('')}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title description"><title id="title">${escapeSvg(config.title)}</title><desc id="description">${escapeSvg(description + reviewDescription)}</desc><g font-family="Segoe UI, Arial, sans-serif">${nodes.join('')}</g></svg>`;
 }

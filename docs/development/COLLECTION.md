@@ -10,6 +10,14 @@ Repository scope validates each effective repository and pages REST closed pulls
 
 Default limits are ten pages of up to 100 records per profile or selected repository. An update older than the interval establishes a safe stop because a merge cannot occur after its update; otherwise pagination must end completely. Page caps, duplicate identities, invalid chronology, missing fields, denied access or unsafe cursors/links reject generation rather than fabricate an exact total. No raw records enter the snapshot. The calendar remains commits + opened PRs + opened issues in repository scope, and GitHub's contribution calendar in profile scope. Existing collectors make no new calls when the optional counter is absent.
 
+## PRs reviewed
+
+Profile overview and authorized private profile queries request `totalPullRequestReviewContributions` only when `reviews` is selected, using the common interval and existing contribution authorization. Public queries use an include directive; private queries include the field conditionally. Missing/invalid counts, interval mismatches and GraphQL errors reject collection.
+
+`reviewed-prs.ts` handles repository scope only. It validates metadata, pages all open/closed PRs, and pages each PR's submitted reviews. It validates base identities, visibility, PR URLs, review IDs/PR URLs, authors, states and submission timestamps. A PR contributes at most one, regardless of repeated reviews or PR author. Pending reviews are skipped; submitted dismissed reviews remain eligible. Only aggregates enter snapshots. Excluded repositories are never requested; public requests carry no credential. Private requests require successful metadata, pulls and reviews endpoints.
+
+PR opening/update dates are not used to stop collection. Defaults are ten pages of 100 PRs per repository, ten pages of 100 reviews per PR, and 1,000 requests across this collector per invocation. All pages are read even after finding a qualifying review to validate coverage. Any cap, invalid/duplicate record, unsafe/skipped link or denied endpoint fails generation. Canonical request URLs retain their original filters; next links may use GitHub's numeric repository path but cannot redirect requests to another selection. APIs are not an atomic snapshot. Large repository selections can exceed anonymous quotas; no partial total or automatic scope switch is substituted.
+
 ## Historical profile summaries
 
 `profile-history.ts` handles explicit `streak_period=all-time` requests. It looks up the requested user's identity, account creation date, and contribution years, then requests every calendar year from the earliest relevant year through the annual snapshot cutoff. It does not skip years missing from the list. Supported history starts in 2005 or later and is bounded to fewer than 100 years; exceeding bounds fails rather than truncating records.

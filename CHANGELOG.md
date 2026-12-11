@@ -6,6 +6,8 @@ Notable changes to Gitography are documented here. Entries focus on user-facing 
 
 ### Added
 
+- Optional `show: reviews` counter labeled **PRs reviewed**, counting each PR once in the last 365 UTC dates. Profile mode uses GitHub review contributions; selected repositories use submitted review dates, with explicit credential requirements and fail-closed coverage limits.
+
 - Optional `show: merged_prs` counter for authored PRs merged in the last 365 UTC dates, with public/authorized-private record collection, merge-date labels, and fail-closed coverage checks. Calendar and streak semantics remain unchanged.
 
 - `planetary` and `ribbons` language layouts, with static scenes or optional `language_motion: animated`, proportional planet areas/ribbon thicknesses, and reduced-motion fallbacks.

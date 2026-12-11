@@ -102,6 +102,7 @@ export interface CollectedMetrics {
   commits: MetricResult<number>;
   prs: MetricResult<number>;
   merged_prs?: MetricResult<number>;
+  reviews?: MetricResult<number>;
   issues: MetricResult<number>;
   languages: MetricResult<LanguageBytes[]>;
   activity: MetricResult<CalendarValue>;

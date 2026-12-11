@@ -30,6 +30,18 @@ Add `merged_prs` to `show` for the optional **Merged PRs** counter. These fictio
 
 See [metric meaning](../docs/usage/CARDS.md#merged-pull-requests) and [token requirements](../docs/usage/CREDENTIALS.md#merged-pr-credentials).
 
+## PRs reviewed
+
+Add `reviews` to `show` for **PRs reviewed**, labeled **Unique PRs**: multiple reviews of the same PR count once in the last 365 UTC dates. These fictional examples show all six overview counters together.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="reviews-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="reviews-light.svg">
+  <img alt="Sample Gitography overview including unique PRs reviewed alongside opened and merged PRs" src="reviews-light.svg" width="580">
+</picture>
+
+Profile scope follows GitHub review contribution eligibility; repository scope uses submitted review dates in the effective selection. See [metric meaning and limits](../docs/usage/CARDS.md#prs-reviewed) and [review credentials](../docs/usage/CREDENTIALS.md#review-credentials).
+
 ## Repository languages
 
 These cards show fictional repository byte distributions, not personal authorship or time spent. Forks are excluded.

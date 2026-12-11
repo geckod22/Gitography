@@ -12,6 +12,7 @@ export function demoOverview(config: NormalizedConfig, now: Date): DataSnapshot 
     stars: measuredMetric(1284, provenance), commits: measuredMetric(642, provenance),
     prs: measuredMetric(38, provenance), issues: measuredMetric(16, provenance),
     ...(config.show.includes('merged_prs') ? { merged_prs: measuredMetric(27, provenance) } : {}),
+    ...(config.show.includes('reviews') ? { reviews: measuredMetric(24, provenance) } : {}),
     languages: unavailableMetric(['not-requested']), activity: unavailableMetric(['not-requested']),
   };
   const policy = { scope: config.scope, visibility: 'public', cache: 'public', anonymousProfileCounts: config.scope === 'profile' } as const;

@@ -20,7 +20,7 @@ export const CONFIG_SCHEMA = {
   text: { description: 'Text override', default: null },
   accent: { description: 'Accent override', default: null },
   border: { description: 'Border override', default: null },
-  show: { description: 'Visible sections in order', default: 'stars,commits,prs,issues', values: ['stars', 'commits', 'prs', 'merged_prs', 'issues', 'languages', 'activity', 'streaks'] },
+  show: { description: 'Visible sections in order', default: 'stars,commits,prs,issues', values: ['stars', 'commits', 'prs', 'merged_prs', 'reviews', 'issues', 'languages', 'activity', 'streaks'] },
   title: { description: 'Plain-text custom heading', default: null, limit: 80 },
 } as const;
 
@@ -112,7 +112,7 @@ export function normalizeConfiguration(input: Readonly<Record<string, unknown>>)
       colors[key] = color.toLowerCase();
     }
   }
-  const show = list('show', values.show ?? CONFIG_SCHEMA.show.default, 8, item => choice('show', item, CONFIG_SCHEMA.show.values))
+  const show = list('show', values.show ?? CONFIG_SCHEMA.show.default, CONFIG_SCHEMA.show.values.length, item => choice('show', item, CONFIG_SCHEMA.show.values))
     .map(item => choice('show', item, CONFIG_SCHEMA.show.values));
   if (!show.length) fail('show', 'Select at least one visible section.');
   if (streakPeriod === 'all-time' && (scope !== 'profile' || !show.includes('streaks'))) fail('streak_period', 'All-time streaks require profile scope and streaks in show.');

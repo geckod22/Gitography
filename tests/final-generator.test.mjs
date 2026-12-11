@@ -69,10 +69,10 @@ test('the same commit in two selected repositories counts once per repository an
   assert.deepEqual(snapshot.metrics.languages.value, [{ name: 'TypeScript', bytes: 10 }]);
 });
 
-test('all 1020 nonempty section subsets render in both scopes and themes without missing data or duplicate IDs', async () => {
-  const sections = ['stars', 'commits', 'prs', 'merged_prs', 'issues', 'languages', 'activity', 'streaks'];
+test('all 2044 nonempty section subsets render in both scopes and themes without missing data or duplicate IDs', async () => {
+  const sections = ['stars', 'commits', 'prs', 'merged_prs', 'reviews', 'issues', 'languages', 'activity', 'streaks'];
   let verified = 0;
-  for (const scope of ['profile', 'repositories']) for (const theme of ['github-dark', 'github-light']) for (let mask = 1; mask < 256; mask++) {
+  for (const scope of ['profile', 'repositories']) for (const theme of ['github-dark', 'github-light']) for (let mask = 1; mask < 512; mask++) {
     const show = sections.filter((_, index) => mask & (1 << index));
     const config = normalizeConfiguration({ username: 'example', scope, theme, show: show.join(','), ...(scope === 'repositories' ? { repositories: 'example/app' } : {}) });
     const snapshot = await collectCard(config, { demo: true, now, transport: () => { throw new Error('Demo must be offline.'); } });
@@ -86,5 +86,5 @@ test('all 1020 nonempty section subsets render in both scopes and themes without
     assert.ok(!svg.includes('NaN') && !svg.includes('undefined') && !svg.includes('Incomplete data'));
     verified++;
   }
-  assert.equal(verified, 1020);
+  assert.equal(verified, 2044);
 });
